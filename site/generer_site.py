@@ -51,6 +51,9 @@ for _exe, _ in EXE_WINDOWS:
 for _carte, _ in CARTES:
     FICHIERS[f"{_carte}.hex"] = f"{FIRMWARES}/{_carte}.hex"
     FICHIERS[f"{_carte}-source.zip"] = f"{FIRMWARES}/{_carte}-source.zip"
+# Suivi de l'ISS : programme à part, publié dans son propre dépôt (copie du .deb sous un nom fixe)
+ISS_GITHUB = "https://github.com/jbandrivet/iss-tracker"
+FICHIERS["iss-tracker_amd64.deb"] = f"{ISS_GITHUB}/releases/latest/download/iss-tracker_amd64.deb"
 COMMANDE = "wget -qO- https://raw.githubusercontent.com/jbandrivet/gotoandrivet/main/installer.sh | sh"
 ICI = Path(__file__).resolve().parent
 
@@ -508,6 +511,22 @@ Pas disponibles sous Windows : caméras ZWO, focuseur EAF, astrométrie et outil
 Mise à jour : le bouton « Mise à jour » passe au rouge quand une nouvelle version existe ; un clic remplace
 les .exe du dossier et relance le programme. Rangez-les dans un dossier à vous (Documents, Bureau), pas dans
 « Program Files ».</p>
+</section>
+<section class="panneau choix" id="iss">
+<h2>En plus : Suivi de l'ISS</h2>
+<p>Un programme à part pour savoir où sont la Station spatiale internationale, la station chinoise Tiangong
+et le télescope Hubble, et quand ils passent au-dessus de chez vous : globe 3D, orbite à venir, cercle de
+visibilité, compte à rebours avant le prochain passage.</p>
+{bouton("iss-tracker_amd64.deb", "iss-tracker_amd64.deb")}
+<ol>
+<li>Double-cliquez sur le fichier téléchargé, puis cliquez sur <strong>Installer</strong> (votre mot de passe
+est demandé).</li>
+<li>Ouvrez <strong>Suivi de l'ISS</strong> depuis le menu des applications. Votre lieu est trouvé d'après la
+connexion Internet ; le bouton « Ma position » permet de le corriger.</li>
+</ol>
+<p class="petit">Ubuntu 22.04 ou plus récent, Debian 12 ou plus récent, PC 64 bits. Il se met à jour tout seul
+au démarrage. Sources : <a href="{ISS_GITHUB}">{ISS_GITHUB.removeprefix("https://")}</a>.
+Pour que la monture suive l'ISS, c'est la raquette : catalogue « ISS ».</p>
 </section>
 <section class="panneau">
 <h2>Firmwares des cartes</h2>
