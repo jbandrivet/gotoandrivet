@@ -27,7 +27,32 @@ def lire_reponse_sc(ser):
     return r
 
 
+def envoyer_lire(ser, cmd):
+    """Envoie une commande et lit sa réponse, pour qu'elle ne se colle pas devant
+    la lecture suivante (:GR#...). Le firmware répond un caractère ("1", "0") ou
+    un code suivi d'un texte ("1Below horizon#", "5Time not set#")."""
+    ser.write(cmd.encode('ascii'))
+    r = ser.read(1)
+    time.sleep(0.03)
+    if ser.in_waiting:
+        r += ser.read(ser.in_waiting)
+    return r.decode('ascii', errors='ignore')
+
+
 import ephem
+
+
+def maintenant_ephem():
+    """L'heure UTC à la fraction de seconde près : ephem.now() tronque à la
+    seconde, ce qui place le premier calcul du suivi ISS avant le lever."""
+    return ephem.Date(datetime.now(timezone.utc).replace(tzinfo=None))
+
+
+# Le suivi ISS ne s'arrête sur « sous l'horizon » qu'après ce délai : au lever,
+# l'ISS est à 0° et le moindre écart de calcul la donne juste en dessous.
+ISS_DELAI_ARRET_S = 30.0
+# Hauteur (degrés) du point où la monture attend le lever de l'ISS.
+ISS_HAUTEUR_ATTENTE = 5.0
 
 class VirtualTeensyApp(tk.Tk):
     def __init__(self):
@@ -572,32 +597,48 @@ class VirtualTeensyApp(tk.Tk):
             import time
             import math
             import ephem
+            # En attente du lever : le firmware remet le suivi sidéral en marche à la fin
+            # du GoTo (le :Td# envoyé juste après :MS# arrive trop tôt). On le coupe une
+            # fois la monture arrivée, sinon le point d'attente suit le ciel et, s'il se
+            # couche, finit sous la butée basse (alarme, monture parquée).
+            if (getattr(self, 'pending_iss_track_time', 0) > 1 and not self.sim_mode
+                    and getattr(self, 'is_tracking', False) and not getattr(self, 'is_slewing', False)):
+                try: envoyer_lire(self.ser, ":Td#")
+                except: pass
             if getattr(self, 'pending_iss_track_time', 0) > 0 and time.time() >= self.pending_iss_track_time:
                 self.pending_iss_track_time = 0
                 self.iss_tracking_active = True
+                self.iss_track_start = time.time()
                 if not self.sim_mode:
-                    try: self.ser.write(b":Te#")
+                    try: envoyer_lire(self.ser, ":Te#")
                     except: pass
                 lang = self.cfg.get("language", "fr")
                 self.set_msg(" SUIVI ISS... " if lang=="fr" else " TRACKING ISS... ", "", "", "", 2000, self.UI_MAIN)
             if getattr(self, 'iss_tracking_active', False) and getattr(self, 'iss_obj', None) and getattr(self, 'iss_obs', None):
-                self.iss_obs.date = ephem.now()
+                self.iss_obs.date = maintenant_ephem()
                 self.iss_obj.compute(self.iss_obs)
                 if float(self.iss_obj.alt) > 0:
                     t_ra = float(self.iss_obj.ra) * 12.0 / math.pi
                     t_dec = float(self.iss_obj.dec) * 180.0 / math.pi
                     if not self.sim_mode:
                         try:
-                            self.ser.write(f":Sr{Astro.fmt_ra_lx(t_ra)}#".encode())
-                            self.ser.write(f":Sd{Astro.fmt_dec_lx(t_dec)}#".encode())
-                            self.ser.write(b":MS#")
+                            # :MS# est refusé ("1") tant que le GoTo précédent n'est pas fini :
+                            # la monture rattrape l'ISS par bonds successifs.
+                            envoyer_lire(self.ser, f":Sr{Astro.fmt_ra_lx(t_ra)}#")
+                            envoyer_lire(self.ser, f":Sd{Astro.fmt_dec_lx(t_dec)}#")
+                            envoyer_lire(self.ser, ":MS#")
                         except: pass
                     else:
                         self.target_ra = t_ra
                         self.target_dec = t_dec
                         self.is_slewing = True
-                else:
+                elif time.time() - getattr(self, 'iss_track_start', 0) > ISS_DELAI_ARRET_S:
                     self.iss_tracking_active = False
+                    # ISS couchée : la monture pointe au ras de l'horizon, on arrête le
+                    # suivi sidéral avant qu'il ne l'emmène sous la butée basse.
+                    if not self.sim_mode:
+                        try: envoyer_lire(self.ser, ":Td#")
+                        except: pass
             
             if self.sim_mode:
                 # Boucle de simulation locale de la monture
@@ -1303,9 +1344,22 @@ class VirtualTeensyApp(tk.Tk):
                         if o.get('name') == 'ISS (ZARYA)' and o.get('rise_time'):
                             import ephem
                             import math
+                            self.iss_obs.date = maintenant_ephem()
                             pass_info = self.iss_obs.next_pass(self.iss_obj)
-                            self.iss_obs.date = ephem.now()
-                            cur_ra, cur_dec = self.iss_obs.radec_of(pass_info[1], 0)
+                            # Point d'attente : là où l'ISS passera à ISS_HAUTEUR_ATTENTE (ou à
+                            # sa culmination si elle monte moins haut), pas au ras de l'horizon :
+                            # le temps du GoTo, un point à 0° qui se couche passe sous la butée
+                            # basse du firmware (-1°) : alarme, monture parquée, tout refusé.
+                            t = pass_info[0]
+                            while True:
+                                self.iss_obs.date = t
+                                self.iss_obj.compute(self.iss_obs)
+                                if math.degrees(self.iss_obj.alt) >= ISS_HAUTEUR_ATTENTE or t >= pass_info[2]:
+                                    break
+                                t += ephem.second
+                            attente_az, attente_alt = self.iss_obj.az, self.iss_obj.alt
+                            self.iss_obs.date = maintenant_ephem()
+                            cur_ra, cur_dec = self.iss_obs.radec_of(attente_az, attente_alt)
                             
                             self.target_ra = float(cur_ra) * 12.0 / math.pi
                             self.target_dec = float(cur_dec) * 180.0 / math.pi
@@ -1333,6 +1387,10 @@ class VirtualTeensyApp(tk.Tk):
                     
                     self.cmd_queue = [f":Sr{ra_str}#", f":Sd{dec_str}#", ":MS#"]
                     self.process_queue()
+                    if o.get('name') == 'ISS (ZARYA)':
+                        # ISS déjà levée : un seul GoTo la manquerait, elle file. Le suivi
+                        # démarre au prochain tour de télémétrie (heure de départ passée).
+                        self.pending_iss_track_time = 1
                 else:
                     lang = self.cfg.get("language", "fr")
                     if lang == "en":
