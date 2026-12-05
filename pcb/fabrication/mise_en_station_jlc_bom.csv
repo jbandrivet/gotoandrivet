@@ -1,16 +1,16 @@
 Comment,Designator,Footprint,LCSC Part #
-Ceramic capacitor 100nF 50 V,"C_FC1,C_FC2,C_FC3,C_FC4,C_VS",C_Disc_D3.0mm_W1.6mm_P2.50mm,
-"DC barrel jack 5.5 x 2.1 mm, horizontal THT",J_12V,BarrelJack_Horizontal,
-Electrolytic capacitor 100uF 35V,"C_ALT,C_AZ",CP_Radial_D8.0mm_P3.50mm,
-Electrolytic capacitor 470uF 35V,C_IN,CP_Radial_D10.0mm_P5.00mm,
-"Female header 1x8, pitch 2.54 mm, vertical","DRV_ALT_L,DRV_ALT_R,DRV_AZ_L,DRV_AZ_R",PinSocket_1x08_P2.54mm_Vertical,
-"LED 3 mm green, THT",D_ACT,LED_D3.0mm,
-"Male pin header 1x4, pitch 2.54 mm, vertical",J_I2C,PinHeader_1x04_P2.54mm_Vertical,
-Resistor 10k ohm 1/4 W axial,"R_EN_ALT,R_EN_AZ,R_VS2",R_Axial_DIN0204_L3.6mm_D1.6mm_P2.54mm_Vertical,
-Resistor 1k ohm 1/4 W axial,R_LED,R_Axial_DIN0204_L3.6mm_D1.6mm_P2.54mm_Vertical,
-Resistor 47k ohm 1/4 W axial,R_VS1,R_Axial_DIN0204_L3.6mm_D1.6mm_P2.54mm_Vertical,
-"Resistor network 4 x 10k bussed, SIP-5, common pin 1",RN_FC,R_Array_SIP5,
-Schottky diode 1N5822 DO-201AD,D_IN,D_DO-201AD_P12.70mm_Horizontal,
-"Screw terminal block 3P, pitch 3.5 mm (Phoenix PT 1,5/3-3,5-H or equivalent)","J_FC_ALT,J_FC_AZ","TerminalBlock_Phoenix_PT-1,5-3-3.5-H_1x03_P3.50mm_Horizontal",
-"Screw terminal block 4P, pitch 5.08 mm (Phoenix MKDS 1,5/4-5,08 or equivalent)","M_ALT,M_AZ","TerminalBlock_Phoenix_MKDS-1,5-4-5.08_1x04_P5.08mm_Horizontal",
-TR5 fuse 2 A time-lag (Littelfuse 372),F_IN,Fuse_Littelfuse_372_D8.50mm,
+Capacitor 100nF 50 V 0805,"C_FC1,C_FC2,C_FC3,C_FC4,C_VS",C_0805_2012Metric,C49678
+"DC barrel jack 5.5 x 2.1 mm, horizontal THT",J_12V,DC-IN-TH_XDJK-0051-025,C7498153
+Electrolytic capacitor 100uF 35V SMD,"C_ALT,C_AZ",CP_Elec_6.3x7.7,C2836442
+Electrolytic capacitor 470uF 35V SMD,C_IN,CP_Elec_10x10,C3350
+"Female header 1x15, pitch 2.54 mm, vertical","J_NANO1,J_NANO2",PinSocket_1x15_P2.54mm_Vertical,C7499333
+"Female header 1x8, pitch 2.54 mm, vertical","DRV_ALT_L,DRV_ALT_R,DRV_AZ_L,DRV_AZ_R",PinSocket_1x08_P2.54mm_Vertical,C27438
+LED green 0805,D_ACT,LED_0805_2012Metric,C2297
+"Male pin header 1x4, pitch 2.54 mm, vertical",J_I2C,PinHeader_1x04_P2.54mm_Vertical,C492403
+"Resettable fuse 2 A 30 V, 1812",F_IN,Fuse_1812_4532Metric,C960026
+Resistor 10k ohm 0805,"R_EN_ALT,R_EN_AZ,R_FC1,R_FC2,R_FC3,R_FC4,R_VS2",R_0805_2012Metric,C17414
+Resistor 1k ohm 0805,R_LED,R_0805_2012Metric,C17513
+Resistor 47k ohm 0805,R_VS1,R_0805_2012Metric,C17713
+"Schottky diode SS54 40 V 5 A, SMA",D_IN,D_SMA,C22452
+"Screw terminal block 3P, pitch 3.5 mm (Phoenix PT 1,5/3-3,5-H or equivalent)","J_FC_ALT,J_FC_AZ","TerminalBlock_Phoenix_PT-1,5-3-3.5-H_1x03_P3.50mm_Horizontal",C474893
+"Screw terminal block 4P, pitch 5.08 mm","M_ALT,M_AZ",CONN-TH_4P-P5.08_DIBO_DB128V-5.08,C2915641

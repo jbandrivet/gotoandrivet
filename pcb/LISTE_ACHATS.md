@@ -127,32 +127,31 @@ Boîtier à imprimer en 3D (PETG conseillé dehors) : boitier_raquette_base.stl,
 
 Facultative, pour les montures équatoriales : deux moteurs tournent les vis de réglage en azimut et en hauteur, commandés par le PC (onglet Mise en station du module Caméra). Carte de 110 x 85 mm, reliée au PC par l'USB de son Arduino Nano, moteurs en 12 V.
 
-### Composants à souder sur la carte (28 pièces)
+### Composants à souder sur la carte (32 pièces)
 
 | Désignation | Qté | Repères |
 |---|---|---|
-| 100nF | 5 | C_FC1 C_FC2 C_FC3 C_FC4 C_VS |
-| 100uF 35V | 2 | C_ALT C_AZ |
-| 470uF 35V | 1 | C_IN |
-| Arduino Nano (ATmega328P, 5 V) : enfiché sur 2 barrettes femelles 1 x 15 | 1 | A1 |
+| Barrette femelle 1 x 15, pas 2,54 mm (support du Nano) | 2 | J_NANO1 J_NANO2 |
 | Barrette femelle 1 x 8, pas 2,54 mm (support StepStick) | 4 | DRV_ALT_L DRV_ALT_R DRV_AZ_L DRV_AZ_R |
 | Barrette mâle 1 x 4, pas 2,54 mm | 1 | J_I2C |
 | Bornier à vis 3 points, pas 3,5 mm | 2 | J_FC_ALT J_FC_AZ |
-| Bornier à vis 4 points, pas 5,08 mm | 2 | M_ALT M_AZ |
-| Diode Schottky 1N5822 (40 V, 3 A, DO-201AD) | 1 | D_IN |
-| Fusible TR5 temporisé 2 A (Littelfuse 372) et son support | 1 | F_IN |
-| Jack d'alimentation 12 V | 1 | J_12V |
-| LED verte 3 mm | 1 | D_ACT |
-| Réseau de résistances 4 x 10 kOhm, commun broche 1 (SIP5) | 1 | RN_FC |
-| Résistance 1 kOhm, 1/4 W | 1 | R_LED |
-| Résistance 10 kOhm, 1/4 W | 3 | R_EN_ALT R_EN_AZ R_VS2 |
-| Résistance 47 kOhm, 1/4 W | 1 | R_VS1 |
+| Bornier à vis 4 points, pas 5,08 mm (DB128V) | 2 | M_ALT M_AZ |
+| Condensateur 100nF, CMS 0805 | 5 | C_FC1 C_FC2 C_FC3 C_FC4 C_VS |
+| Condensateur électrolytique 100uF 35V, CMS | 2 | C_ALT C_AZ |
+| Condensateur électrolytique 470uF 35V, CMS | 1 | C_IN |
+| Diode Schottky SS54 (40 V, 5 A, SMA) | 1 | D_IN |
+| Fusible réarmable 2 A, 30 V (CMS 1812) | 1 | F_IN |
+| Jack d'alimentation 12 V, 5,5 x 2,1 mm | 1 | J_12V |
+| LED verte CMS 0805 | 1 | D_ACT |
+| Résistance 1 kOhm, CMS 0805 | 1 | R_LED |
+| Résistance 10 kOhm, CMS 0805 | 7 | R_EN_ALT R_EN_AZ R_FC1 R_FC2 R_FC3 R_FC4 R_VS2 |
+| Résistance 47 kOhm, CMS 0805 | 1 | R_VS1 |
 
 ### À prévoir en plus
 
 | Désignation | Qté | Pour |
 |---|---|---|
-| Barrette femelle 1 x 15, pas 2,54 mm | 2 | Support de l'Arduino Nano (A1) : il s'enfiche, il n'est pas soudé |
+| Arduino Nano (ATmega328P, 5 V, avec ses broches) | 1 | S'enfiche sur J_NANO1 et J_NANO2 (barrettes soudées par JLCPCB), prise USB vers le bord |
 | Module driver StepStick TMC2209 (ou A4988, DRV8825) | 2 | Sur DRV_AZ et DRV_ALT ; pour un A4988 ou un DRV8825, fermer le pont RS sous le module |
 | Moteur pas à pas NEMA 14 ou 17, avec réducteur si la vis est dure | 2 | Un par vis de réglage (azimut, hauteur), relié à la vis par un accouplement ou une courroie |
 | Micro-rupteur de fin de course | 0 à 4 (facultatif) | Contact entre MIN ou MAX et GND : arrête le moteur en bout de course de la vis |

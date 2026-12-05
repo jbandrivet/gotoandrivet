@@ -52,6 +52,13 @@ DESIGNATIONS = {
     "Arduino_Nano": "Arduino Nano (ATmega328P, 5 V) : enfiché sur 2 barrettes femelles 1 x 15",
     "LED_D3.0mm": "LED verte 3 mm",
     "D_DO-201AD_P12.70mm_Horizontal": "Diode Schottky 1N5822 (40 V, 3 A, DO-201AD)",
+    # carte de mise en station, montée par JLCPCB
+    "PinSocket_1x15_P2.54mm_Vertical": "Barrette femelle 1 x 15, pas 2,54 mm (support du Nano)",
+    "CONN-TH_4P-P5.08_DIBO_DB128V-5.08": "Bornier à vis 4 points, pas 5,08 mm (DB128V)",
+    "DC-IN-TH_XDJK-0051-025": "Jack d'alimentation 12 V, 5,5 x 2,1 mm",
+    "LED_0805_2012Metric": "LED verte CMS 0805",
+    "D_SMA": "Diode Schottky SS54 (40 V, 5 A, SMA)",
+    "Fuse_1812_4532Metric": "Fusible réarmable 2 A, 30 V (CMS 1812)",
 }
 
 
@@ -66,6 +73,12 @@ def designation_achat(empreinte, valeur):
         return f"Fusible TR5 temporisé {calibre(valeur)} A (Littelfuse 372) et son support"
     if empreinte.startswith("R_Axial"):
         return f"Résistance {valeur[:-1] + ' kOhm' if valeur.endswith('k') else valeur + ' Ohm'}, 1/4 W"
+    if empreinte.startswith("R_0805"):
+        return f"Résistance {valeur[:-1] + ' kOhm' if valeur.endswith('k') else valeur + ' Ohm'}, CMS 0805"
+    if empreinte.startswith("C_0805"):
+        return f"Condensateur {valeur}, CMS 0805"
+    if empreinte.startswith("CP_Elec"):
+        return f"Condensateur électrolytique {valeur}, CMS"
     return DESIGNATIONS.get(empreinte, valeur)
 
 
@@ -128,12 +141,19 @@ JLC_PIECES = {
     "TerminalBlock_Phoenix_PT-1,5-3-3.5-H_1x03_P3.50mm_Horizontal":
         "Screw terminal block 3P, pitch 3.5 mm (Phoenix PT 1,5/3-3,5-H or equivalent)",
     "LED_D3.0mm": "LED 3 mm green, THT",
+    "PinSocket_1x15_P2.54mm_Vertical": "Female header 1x15, pitch 2.54 mm, vertical",
+    "CONN-TH_4P-P5.08_DIBO_DB128V-5.08": "Screw terminal block 4P, pitch 5.08 mm",
+    "DC-IN-TH_XDJK-0051-025": "DC barrel jack 5.5 x 2.1 mm, horizontal THT",
+    "LED_0805_2012Metric": "LED green 0805",
+    "D_SMA": "Schottky diode SS54 40 V 5 A, SMA",
+    "Fuse_1812_4532Metric": "Resettable fuse 2 A 30 V, 1812",
 }
 JLC_TYPES = (("CP_Radial", "Electrolytic capacitor {v}"), ("C_Disc", "Ceramic capacitor {v} 50 V"),
              ("R_Axial", "Resistor {v} ohm 1/4 W axial"), ("L_Radial", "Radial power inductor {v}"),
              ("D_DO-35", "Diode {v} DO-35"), ("D_DO-201AD", "Schottky diode {v} DO-201AD"),
              ("DIP-14", "{v} DIP-14"), ("TO-220", "{v} TO-220"), ("TO-92", "{v} TO-92"),
-             ("SOT-23", "{v} N-MOSFET SOT-23"))
+             ("SOT-23", "{v} N-MOSFET SOT-23"), ("R_0805", "Resistor {v} ohm 0805"),
+             ("C_0805", "Capacitor {v} 50 V 0805"), ("CP_Elec", "Electrolytic capacitor {v} SMD"))
 
 
 def jlc_piece(empreinte, valeur):
@@ -147,21 +167,69 @@ def jlc_piece(empreinte, valeur):
     return valeur
 
 
+# Pièces dont la référence LCSC est notée dans la carte (champ « LCSC ») : JLCPCB les pose avec SON
+# empreinte (EasyEDA), dont l'origine et l'orientation diffèrent souvent de celles de KiCad. Les
+# empreintes JLCPCB sont rangées dans <carte>/lib/JLC_CPL.pretty/<LCSC>.kicad_mod ; on cherche la rotation
+# (0, 90, 180, 270) et la position qui posent leurs pastilles sur celles de la carte : ce sont elles
+# qu'on écrit dans le fichier de placement.
+# Numérotation différente : KiCad met la cathode en 1, ces empreintes JLCPCB en 2.
+JLC_PASTILLES = {"C22452": {"1": "2", "2": "1"},     # diode SS54 (SMA) : barre de cathode côté 2
+                 "C2297": {"1": "2", "2": "1"}}      # LED 0805 : chanfrein et triangle côté 2
+# mm : au-delà, l'empreinte JLCPCB ne correspond pas à celle de la carte. 0,5 mm pour le 470 uF : ses
+# pastilles sont plus écartées chez JLCPCB (± 4,5 mm) que chez KiCad (± 4 mm), même centre, le
+# condensateur se soude sur les deux.
+JLC_ECART_MAX = 0.55
+
+
+def jlc_placement(f, lcsc, dossier):
+    """(x, y, rotation) de l'origine de l'empreinte JLCPCB, en mm et degrés KiCad."""
+    ref = pcbnew.FootprintLoad(str(dossier), lcsc)
+    if ref is None:
+        raise SystemExit(f"{f.GetReference()} : empreinte JLCPCB {lcsc} absente de {dossier}")
+    correspondance = JLC_PASTILLES.get(lcsc, {})
+    cibles = {q.GetNumber(): q.GetPosition() for q in f.Pads() if q.GetNumber()}
+    meilleur = None
+    for rot in (0, 90, 180, 270):
+        ref.SetOrientationDegrees(rot)
+        ref.SetPosition(pcbnew.VECTOR2I(0, 0))
+        siennes = {q.GetNumber(): q.GetPosition() for q in ref.Pads()}
+        paires = [(cibles[k], siennes[correspondance.get(k, k)]) for k in cibles
+                  if correspondance.get(k, k) in siennes]
+        if len(paires) != len(siennes):
+            continue
+        dx = sum(c.x - s.x for c, s in paires) / len(paires)
+        dy = sum(c.y - s.y for c, s in paires) / len(paires)
+        ecart = max(((c.x - s.x - dx) ** 2 + (c.y - s.y - dy) ** 2) ** 0.5 for c, s in paires)
+        if meilleur is None or ecart < meilleur[0]:
+            meilleur = (ecart, dx, dy, rot)
+    if meilleur is None or pcbnew.ToMM(meilleur[0]) > JLC_ECART_MAX:
+        raise SystemExit(f"{f.GetReference()} : l'empreinte JLCPCB {lcsc} ne tombe pas sur la carte")
+    if pcbnew.ToMM(meilleur[0]) > 0.1:
+        print(f"  {f.GetReference()} ({lcsc}) : pastilles décalées de {pcbnew.ToMM(meilleur[0]):.2f} mm au plus")
+    return pcbnew.ToMM(meilleur[1]), pcbnew.ToMM(meilleur[2]), meilleur[3]
+
+
 def jlc(pcb, nom):
     board = pcbnew.LoadBoard(str(pcb))
     groupes, cpl = defaultdict(list), []
+    dossier_jlc = pcb.parent / "lib" / "JLC_CPL.pretty"
     for f in board.GetFootprints():
         empreinte = str(f.GetFPID().GetLibItemName())
         if f.GetAttributes() & (pcbnew.FP_EXCLUDE_FROM_BOM | pcbnew.FP_BOARD_ONLY) \
                 or f.GetReference().startswith(("H", "JP_")) or empreinte in JLC_SAUF:
             continue
-        groupes[(jlc_piece(empreinte, f.GetValue()), empreinte)].append(f.GetReference())
-        pos = f.GetPosition()
-        cpl.append((f.GetReference(), f"{pcbnew.ToMM(pos.x):.3f}mm", f"{-pcbnew.ToMM(pos.y):.3f}mm",
-                    "Top" if f.GetLayer() == pcbnew.F_Cu else "Bottom", f"{f.GetOrientationDegrees() % 360:g}"))
+        lcsc = f.GetFieldText("LCSC") if f.HasField("LCSC") else ""
+        groupes[(jlc_piece(empreinte, f.GetValue()), empreinte, lcsc)].append(f.GetReference())
+        if lcsc:
+            x, y, rot = jlc_placement(f, lcsc, dossier_jlc)
+        else:
+            pos = f.GetPosition()
+            x, y, rot = pcbnew.ToMM(pos.x), pcbnew.ToMM(pos.y), f.GetOrientationDegrees()
+        cpl.append((f.GetReference(), f"{x:.3f}mm", f"{-y:.3f}mm",
+                    "Top" if f.GetLayer() == pcbnew.F_Cu else "Bottom", f"{rot % 360:g}"))
     for fichier, entete, lignes in (
             (f"{nom}_jlc_bom.csv", ("Comment", "Designator", "Footprint", "LCSC Part #"),
-             [(c, ",".join(sorted(r)), e, "") for (c, e), r in sorted(groupes.items())]),
+             [(c, ",".join(sorted(r)), e, l) for (c, e, l), r in sorted(groupes.items())]),
             (f"{nom}_jlc_cpl.csv", ("Designator", "Mid X", "Mid Y", "Layer", "Rotation"), sorted(cpl))):
         tampon = io.StringIO()
         w = csv.writer(tampon, lineterminator="\n")

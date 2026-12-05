@@ -63,7 +63,8 @@ EN_PLUS = {
 }
 
 EN_PLUS["mise_en_station"] = [
-    ("Barrette femelle 1 x 15, pas 2,54 mm", 2, "Support de l'Arduino Nano (A1) : il s'enfiche, il n'est pas soudé"),
+    ("Arduino Nano (ATmega328P, 5 V, avec ses broches)", 1,
+     "S'enfiche sur J_NANO1 et J_NANO2 (barrettes soudées par JLCPCB), prise USB vers le bord"),
     ("Module driver StepStick TMC2209 (ou A4988, DRV8825)", 2,
      "Sur DRV_AZ et DRV_ALT ; pour un A4988 ou un DRV8825, fermer le pont RS sous le module"),
     ("Moteur pas à pas NEMA 14 ou 17, avec réducteur si la vis est dure", 2,

@@ -901,7 +901,8 @@ def create_raquette_pcb(output_dir):
 # Arduino Nano (ATmega328P, 5 V) : D2/D3/D4 = STEP/DIR/EN azimut, D5/D6/D7 = STEP/DIR/EN hauteur,
 # D8/D9 = fins de course azimut MIN/MAX, D10/D11 = hauteur MIN/MAX, D12 = voyant ACTIF,
 # A0 = mesure du 12 V moteurs (pont 47k/10k), A4/A5 = I2C (extension : inclinomètre...).
-# Entrée 12 V (jack) -> fusible T2A -> diode Schottky 1N5822 (inversion) -> VM : drivers et VIN du Nano.
+# Entrée 12 V (jack) -> fusible réarmable 2 A -> diode Schottky SS54 (inversion) -> VM : drivers et VIN du Nano.
+# Montée par JLCPCB : petits composants en CMS, connecteurs traversants ; le Nano et les drivers s'enfichent.
 # Sans le 12 V, le Nano reste alimenté par l'USB et refuse de bouger (VM mesuré trop bas).
 MES_AXES = (("AZ", "AZIMUT", 24.0), ("ALT", "HAUTEUR", 60.0))
 MES_NANO_XY = (67.5, 74.0)      # pastille 1 (D1) ; rotation 90 : prise USB sur le bord droit
@@ -914,10 +915,38 @@ MES_NANO_PADS = {"GND": (4, 29), "AZ_STEP": 5, "AZ_DIR": 6, "AZ_EN": 7, "ALT_STE
                  "LED_ACT": 15, "VM_SENSE": 19, "SDA": 23, "SCL": 24, "+5V": 27, "VM": 30}
 
 
-def _fp(board, lib, name, ref, value, xy, rot=0, ref_xy=None, ref_angle=0, hide_ref=False):
+# Carte de mise en station montée par JLCPCB : petits composants en CMS, connecteurs traversants soudés
+# aussi par l'usine. Chaque empreinte porte sa référence LCSC (champ « LCSC »), reprise par fabrication.py.
+LIB_RES_SMD = "/usr/share/kicad/footprints/Resistor_SMD.pretty"
+LIB_CAP_SMD = "/usr/share/kicad/footprints/Capacitor_SMD.pretty"
+LIB_LED_SMD = "/usr/share/kicad/footprints/LED_SMD.pretty"
+LIB_DIODE_SMD = "/usr/share/kicad/footprints/Diode_SMD.pretty"
+# Empreintes JLCPCB (EasyEDA, par easyeda2kicad) des pièces dont les pattes diffèrent de l'empreinte KiCad
+LIB_JLC_MES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "mise_en_station", "lib", "JLC_MES.pretty")
+MES_LCSC = {
+    "R_10k": "C17414", "R_1k": "C17513", "R_47k": "C17713", "C_100nF": "C49678",
+    "LED": "C2297",          # LED verte 0805 KT-0805G
+    "D_IN": "C22452",        # SS54, Schottky 40 V 5 A, SMA
+    "C_100uF": "C2836442",   # 100 uF 35 V, CMS 6,3 x 7,7
+    "C_470uF": "C3350",      # 470 uF 35 V, CMS 10 x 10,2
+    "F_IN": "C960026",       # fusible réarmable 2 A (4 A déclenché) 30 V, 1812
+    "SOCKET_8": "C27438", "SOCKET_15": "C7499333", "HEADER_4": "C492403",
+    "TERM_4": "C2915641",    # DB128V-5.08-4P
+    "TERM_3": "C474893",     # KF350-3.5-3P
+    "JACK": "C7498153",      # XDJK-0051-025, jack 5,5 x 2,1 mm
+}
+# Rotation des borniers (180 ou 0) : celle qui tourne l'entrée des fils vers le bord de la carte (vue 3D)
+MES_TERM_ROT = 180
+MES_TERM3_ROT = 180
+
+
+def _fp(board, lib, name, ref, value, xy, rot=0, ref_xy=None, ref_angle=0, hide_ref=False, lcsc=None):
     fp = pcbnew.FootprintLoad(lib, name)
     fp.SetReference(ref)
     fp.SetValue(value)
+    if lcsc:
+        fp.SetField("LCSC", lcsc)
+        fp.GetField("LCSC").SetVisible(False)
     fp.SetOrientationDegrees(rot)
     fp.SetPosition(pcbnew.VECTOR2I(pcbnew.FromMM(xy[0]), pcbnew.FromMM(xy[1])))
     board.Add(fp)
@@ -927,6 +956,26 @@ def _fp(board, lib, name, ref, value, xy, rot=0, ref_xy=None, ref_angle=0, hide_
         place_field(fp.Reference(), *ref_xy, angle=ref_angle)
     fp.Value().SetVisible(False)
     return fp
+
+
+def _fp_pad_at(board, lib, name, ref, value, pad, xy, rot=0, **kw):
+    """Comme _fp, mais placée pour que la pastille « pad » tombe en xy (origines différentes selon les
+    bibliothèques : centre chez EasyEDA, broche 1 chez KiCad)."""
+    ref_xy, ref_angle = kw.pop("ref_xy", None), kw.pop("ref_angle", 0)
+    fp = _fp(board, lib, name, ref, value, (0, 0), rot=rot, **kw)
+    p = [q for q in fp.Pads() if q.GetNumber() == str(pad)][0].GetPosition()
+    fp.SetPosition(pcbnew.VECTOR2I(pcbnew.FromMM(xy[0]) - p.x, pcbnew.FromMM(xy[1]) - p.y))
+    if ref_xy and not kw.get("hide_ref"):
+        place_field(fp.Reference(), *ref_xy, angle=ref_angle)   # après le déplacement
+    return fp
+
+
+def _connect_along(fp, nets_in_order, axis=0):
+    """Relie les pastilles rangées selon x (axis 0) ou y (axis 1), dans l'ordre croissant."""
+    pads = sorted(fp.Pads(), key=lambda q: (q.GetPosition().x, q.GetPosition().y)[axis])
+    assert len(pads) == len(nets_in_order), (fp.GetReference(), len(pads))
+    for q, net in zip(pads, nets_in_order):
+        q.SetNet(net)
 
 
 def create_mise_en_station_pcb(output_dir):
@@ -945,10 +994,11 @@ def create_mise_en_station_pcb(output_dir):
 
     # ---------------------------------------------------------------- moteurs et drivers
     for ax, nom, cx in MES_AXES:
-        term = _fp(board, LIB_TERMINAL, "TerminalBlock_Phoenix_MKDS-1,5-4-5.08_1x04_P5.08mm_Horizontal",
-                   f"M_{ax}", f"MOTEUR {ax}", (cx + 7.62, 8), rot=180, ref_xy=(cx, 11.81))
-        for k, net in enumerate(("2B", "2A", "1A", "1B"), 1):
-            connect_pad(term, k, nets[f"{ax}_{net}"])
+        # Pastilles en y = 8, de cx - 7,62 à cx + 7,62 (comme l'ancien Phoenix MKDS), entrée des fils
+        # vers le bord de la carte
+        term = _fp_pad_at(board, LIB_JLC_MES, "CONN-TH_4P-P5.08_DIBO_DB128V-5.08", f"M_{ax}", f"MOTEUR {ax}",
+                          1, (cx + (7.62 if MES_TERM_ROT == 180 else -7.62), 8), rot=MES_TERM_ROT, ref_xy=(cx, 11.81), lcsc=MES_LCSC["TERM_4"])
+        _connect_along(term, [nets[f"{ax}_{n}"] for n in ("1B", "1A", "2A", "2B")])
         for k, name in enumerate(("1B", "1A", "2A", "2B")):
             add_label(board, name, cx - 7.62 + 5.08 * k, 14.3)
         add_label(board, f"MOTEUR {nom}", cx, 16.4)
@@ -956,9 +1006,9 @@ def create_mise_en_station_pcb(output_dir):
         drv_y = 28.0
         xl, xr = cx - 6.35, cx + 6.35
         sl = _fp(board, LIB_SOCKET, "PinSocket_1x08_P2.54mm_Vertical", f"DRV_{ax}_L", "Logique", (xl, drv_y),
-                 hide_ref=True)
+                 hide_ref=True, lcsc=MES_LCSC["SOCKET_8"])
         sr = _fp(board, LIB_SOCKET, "PinSocket_1x08_P2.54mm_Vertical", f"DRV_{ax}_R", "Puissance", (xr, drv_y),
-                 hide_ref=True)
+                 hide_ref=True, lcsc=MES_LCSC["SOCKET_8"])
         # Gauche (haut -> bas) : EN MS1 MS2 MS3/PDN RST SLP STEP DIR ; droite : VM GND 2B 2A 1A 1B VDD GND
         for k, net in ((1, "EN"), (2, "MS1"), (3, "MS2"), (5, "RST"), (6, "SLP"), (7, "STEP"), (8, "DIR")):
             connect_pad(sl, k, nets[f"{ax}_{net}"])
@@ -988,14 +1038,14 @@ def create_mise_en_station_pcb(output_dir):
         add_label(board, "VM", cx + 9.5, drv_y)
         add_label(board, f"DRV_{ax}", cx, drv_y + 21.0)
 
-        cap = _fp(board, LIB_CAP, "CP_Radial_D8.0mm_P3.50mm", f"C_{ax}", "100uF 35V", (cx - 1.75, 21.6),
-                  ref_xy=(cx + 7.6, 21.6))
+        cap = _fp(board, LIB_CAP_SMD, "CP_Elec_6.3x7.7", f"C_{ax}", "100uF 35V", (cx, 21.6),
+                  ref_xy=(cx + 7.6, 21.6), lcsc=MES_LCSC["C_100uF"])
         connect_pad(cap, 1, nets["VM"])
         connect_pad(cap, 2, nets["GND"])
 
         # Rappel du EN au 5 V : moteur libre tant que le Nano n'a pas démarré
-        ren = _fp(board, LIB_RES, R_VERTICAL, f"R_EN_{ax}", "10k", (cx + 11.6, 34.0), rot=90,
-                  ref_xy=(cx + 13.5, 32.73), ref_angle=90)
+        ren = _fp(board, LIB_RES_SMD, "R_0805_2012Metric", f"R_EN_{ax}", "10k", (cx + 11.6, 32.73), rot=90,
+                  ref_xy=(cx + 13.5, 32.73), ref_angle=90, lcsc=MES_LCSC["R_10k"])
         connect_pad(ren, 1, nets[f"{ax}_EN"])
         connect_pad(ren, 2, nets["+5V"])
 
@@ -1005,85 +1055,117 @@ def create_mise_en_station_pcb(output_dir):
         add_label(board, line, 42.0, 38.2 + 1.8 * k)
 
     # ---------------------------------------------------------------- fins de course
-    rn = _fp(board, LIB_RES, "R_Array_SIP5", "RN_FC", "10k x4 (commun broche 1)", (80.0, 19.0),
-             ref_xy=(96.0, 19.0))
-    connect_pad(rn, 1, nets["+5V"])
+    # Rappel au 5 V (10k) et filtre (100 nF) de chaque fin de course, en colonne
     fcs = ("FC_AZ_MIN", "FC_AZ_MAX", "FC_ALT_MIN", "FC_ALT_MAX")
     for k, net in enumerate(fcs):
-        connect_pad(rn, 2 + k, nets[net])
-        c = _fp(board, LIB_CAP, "C_Disc_D3.0mm_W1.6mm_P2.50mm", f"C_FC{k + 1}", "100nF", (79.0 + 5.0 * k, 24.5),
-                hide_ref=True)
+        x = 80.25 + 5.0 * k
+        r = _fp(board, LIB_RES_SMD, "R_0805_2012Metric", f"R_FC{k + 1}", "10k", (x, 19.5), rot=90,
+                hide_ref=True, lcsc=MES_LCSC["R_10k"])
+        connect_pad(r, 1, nets[net])
+        connect_pad(r, 2, nets["+5V"])
+        c = _fp(board, LIB_CAP_SMD, "C_0805_2012Metric", f"C_FC{k + 1}", "100nF", (x, 24.0), rot=90,
+                hide_ref=True, lcsc=MES_LCSC["C_100nF"])
         connect_pad(c, 1, nets[net])
         connect_pad(c, 2, nets["GND"])
-    add_label(board, "FILTRES FC", 87.0, 27.6)
+    add_label(board, "RAPPELS ET FILTRES FC", 87.75, 27.6)
     for ref, (a, b), x0, nom in (("J_FC_AZ", ("FC_AZ_MIN", "FC_AZ_MAX"), 87.0, "FC AZ"),
                                  ("J_FC_ALT", ("FC_ALT_MIN", "FC_ALT_MAX"), 99.0, "FC ALT")):
-        j = _fp(board, LIB_TERMINAL, "TerminalBlock_Phoenix_PT-1,5-3-3.5-H_1x03_P3.50mm_Horizontal", ref, nom,
-                (x0, 8), rot=180, ref_xy=(x0 - 3.5, 10.2))
-        connect_pad(j, 1, nets["GND"])
-        connect_pad(j, 2, nets[b])
-        connect_pad(j, 3, nets[a])
+        # Pastilles en y = 8 : MIN en x0 - 7, MAX en x0 - 3,5, GND en x0 (comme avant)
+        j = _fp_pad_at(board, LIB_TERMINAL, "TerminalBlock_Phoenix_PT-1,5-3-3.5-H_1x03_P3.50mm_Horizontal", ref,
+                       nom, 1, (x0 if MES_TERM3_ROT == 180 else x0 - 7.0, 8), rot=MES_TERM3_ROT,
+                       ref_xy=(x0 - 3.5, 10.2), lcsc=MES_LCSC["TERM_3"])
+        _connect_along(j, [nets[a], nets[b], nets["GND"]])
         for k, name in enumerate(("GND", "MAX", "MIN")):
             add_label(board, name, x0 - 3.5 * k, 14.3, width_mm=0.8)
         add_label(board, nom, x0 - 3.5, 16.4)
 
     # ---------------------------------------------------------------- I2C (extension)
     i2c = _fp(board, LIB_HEADER, "PinHeader_1x04_P2.54mm_Vertical", "J_I2C", "I2C", (106.0, 33.0),
-              ref_xy=(106.0, 30.6))
+              ref_xy=(106.0, 30.6), lcsc=MES_LCSC["HEADER_4"])
     for k, net in enumerate(("GND", "+5V", "SDA", "SCL"), 1):
         connect_pad(i2c, k, nets[net])
     add_pin_labels(board, 98.6, 33.0, ("GND", "5V", "SDA", "SCL"))
     add_label(board, "I2C", 106.0, 42.9)
 
     # ---------------------------------------------------------------- Arduino Nano
-    nano = _fp(board, "/usr/share/kicad/footprints/Module.pretty", "Arduino_Nano", "A1", "Arduino Nano",
-               MES_NANO_XY, rot=90, ref_xy=(MES_NANO_XY[0] + 17.8, MES_NANO_XY[1] - 7.6))
+    # Le Nano s'enfiche sur deux barrettes femelles 1 x 15 soudées par JLCPCB. L'empreinte du module
+    # sert de gabarit : ses pastilles donnent la place et le signal de chaque broche, puis elle est
+    # remplacée par les deux barrettes et son contour dessiné en sérigraphie.
+    nano = pcbnew.FootprintLoad("/usr/share/kicad/footprints/Module.pretty", "Arduino_Nano")
+    nano.SetOrientationDegrees(90)
+    nano.SetPosition(pcbnew.VECTOR2I(pcbnew.FromMM(MES_NANO_XY[0]), pcbnew.FromMM(MES_NANO_XY[1])))
+    pad_net = {}
     for net, pads in MES_NANO_PADS.items():
         for p in (pads if isinstance(pads, tuple) else (pads,)):
-            connect_pad(nano, p, nets[net])
+            pad_net[str(p)] = nets[net]
+    for n0, ref in ((1, "J_NANO1"), (16, "J_NANO2")):
+        row = {q.GetNumber(): q.GetPosition() for q in nano.Pads() if n0 <= int(q.GetNumber()) < n0 + 15}
+        first = row[str(n0)]
+        for rot in (90, 270, 0, 180):
+            s = _fp(board, LIB_SOCKET, "PinSocket_1x15_P2.54mm_Vertical", ref, "Nano", (0, 0), rot=rot,
+                    hide_ref=True, lcsc=MES_LCSC["SOCKET_15"])
+            s.SetPosition(first)
+            pos = {(q.GetPosition().x, q.GetPosition().y) for q in s.Pads()}
+            if pos == {(v.x, v.y) for v in row.values()}:
+                break
+            board.Remove(s)
+        else:
+            raise RuntimeError("barrette du Nano mal placée")
+        by_pos = {(v.x, v.y): k for k, v in row.items()}
+        for q in s.Pads():
+            net = pad_net.get(by_pos[(q.GetPosition().x, q.GetPosition().y)])
+            if net:
+                q.SetNet(net)
+    # Contour du module et de sa prise USB, d'après le dessin de l'empreinte
+    box = nano.GetBoundingBox(False)
+    add_rect_silk(board, pcbnew.ToMM(box.GetLeft()), pcbnew.ToMM(box.GetTop()),
+                  pcbnew.ToMM(box.GetRight()), pcbnew.ToMM(box.GetBottom()), width_mm=0.15)
+    add_label(board, "ARDUINO NANO", MES_NANO_XY[0] + 17.8, MES_NANO_XY[1] - 7.6)
+    add_label(board, "USB ->", pcbnew.ToMM(box.GetRight()) - 6.0, MES_NANO_XY[1] - 7.6)
 
     # Mesure du 12 V moteurs : 47k / 10k -> A0 (12 V -> 2,1 V ; 5 V atteints à 28 V)
-    for ref, val, xy, a, b in (("R_VS1", "47k", (84.0, 52.0), "VM", "VM_SENSE"),
-                               ("R_VS2", "10k", (87.5, 52.0), "VM_SENSE", "GND")):
-        r = _fp(board, LIB_RES, R_VERTICAL, ref, val, xy, rot=90, ref_xy=(xy[0] - 1.9, xy[1] - 1.27),
-                ref_angle=90)
+    for ref, val, xy, a, b in (("R_VS1", "47k", (84.0, 50.73), "VM", "VM_SENSE"),
+                               ("R_VS2", "10k", (87.5, 50.73), "VM_SENSE", "GND")):
+        r = _fp(board, LIB_RES_SMD, "R_0805_2012Metric", ref, val, xy, rot=90, ref_xy=(xy[0] - 1.9, xy[1]),
+                ref_angle=90, lcsc=MES_LCSC["R_" + val])
         connect_pad(r, 1, nets[a])
         connect_pad(r, 2, nets[b])
-    cvs = _fp(board, LIB_CAP, "C_Disc_D3.0mm_W1.6mm_P2.50mm", "C_VS", "100nF", (91.0, 50.0), rot=270,
-              ref_xy=(91.0, 46.9))
+    cvs = _fp(board, LIB_CAP_SMD, "C_0805_2012Metric", "C_VS", "100nF", (91.0, 51.25), rot=270,
+              ref_xy=(91.0, 46.9), lcsc=MES_LCSC["C_100nF"])
     connect_pad(cvs, 1, nets["VM_SENSE"])
     connect_pad(cvs, 2, nets["GND"])
     add_label(board, "MESURE 12V", 87.5, 54.9)
 
     # Voyant ACTIF (D12) : allumé pendant un mouvement, clignote si le 12 V manque
-    led = _fp(board, "/usr/share/kicad/footprints/LED_THT.pretty", "LED_D3.0mm", "D_ACT", "LED verte 3 mm",
-              (98.5, 50.5), ref_xy=(99.8, 46.9))
+    led = _fp(board, LIB_LED_SMD, "LED_0805_2012Metric", "D_ACT", "LED verte", (99.8, 50.5),
+              ref_xy=(99.8, 46.9), lcsc=MES_LCSC["LED"])
     connect_pad(led, 1, nets["LED_K"])     # cathode
     connect_pad(led, 2, nets["LED_ACT"])   # anode
-    rl = _fp(board, LIB_RES, R_VERTICAL, "R_LED", "1k", (95.0, 52.0), rot=90, ref_xy=(93.1, 50.73),
-             ref_angle=90)
+    rl = _fp(board, LIB_RES_SMD, "R_0805_2012Metric", "R_LED", "1k", (95.0, 50.73), rot=90,
+             ref_xy=(93.1, 50.73), ref_angle=90, lcsc=MES_LCSC["R_1k"])
     connect_pad(rl, 1, nets["LED_K"])
     connect_pad(rl, 2, nets["GND"])
     add_label(board, "ACTIF", 99.8, 54.9)
 
     # ---------------------------------------------------------------- alimentation 12 V
-    jack = _fp(board, LIB_JACK, "BarrelJack_Horizontal", "J_12V", "12V Jack", (14.04, 66.0),
-               ref_xy=(7.0, 58.6))
+    # Broche centrale (1) en (14,04 ; 66), fourreau (2) côté ouverture, au bord de la carte
+    jack = _fp_pad_at(board, LIB_JLC_MES, "DC-IN-TH_XDJK-0051-025", "J_12V", "12V Jack", 1, (14.04, 66.0),
+                      ref_xy=(7.0, 58.6), lcsc=MES_LCSC["JACK"])
     connect_pad(jack, 1, nets["JACK_IN"])
     connect_pad(jack, 2, nets["GND"])
     connect_pad(jack, 3, nets["GND"])
-    add_label(board, "<- 12V (centre +)", 3.0, 73.8, justify=LEFT)
-    fuse = _fp(board, LIB_FUSE, "Fuse_Littelfuse_372_D8.50mm", "F_IN", "T2A", (22.0, 79.0),
-               ref_xy=(24.54, 73.6))
+    add_label(board, "<- 12V (centre +)", 3.0, 74.4, justify=LEFT)
+    fuse = _fp(board, LIB_FUSE, "Fuse_1812_4532Metric", "F_IN", "2A réarmable", (24.54, 79.0),
+               ref_xy=(24.54, 75.6), lcsc=MES_LCSC["F_IN"])
     connect_pad(fuse, 1, nets["JACK_IN"])
     connect_pad(fuse, 2, nets["VIN_F"])
-    dio = _fp(board, LIB_DIODE, "D_DO-201AD_P12.70mm_Horizontal", "D_IN", "1N5822", (44.7, 79.0), rot=180,
-              ref_xy=(38.35, 75.2))
+    dio = _fp(board, LIB_DIODE_SMD, "D_SMA", "D_IN", "SS54", (38.35, 79.0), rot=180,
+              ref_xy=(38.35, 75.6), lcsc=MES_LCSC["D_IN"])
     connect_pad(dio, 1, nets["VM"])        # cathode (bague) côté VM
     connect_pad(dio, 2, nets["VIN_F"])
-    add_label(board, "1N5822", 38.35, 82.8)
-    cin = _fp(board, LIB_CAP, "CP_Radial_D10.0mm_P5.00mm", "C_IN", "470uF 35V", (51.0, 77.5),
-              ref_xy=(53.5, 71.0))
+    add_label(board, "SS54", 38.35, 82.8)
+    cin = _fp(board, LIB_CAP_SMD, "CP_Elec_10x10", "C_IN", "470uF 35V", (53.5, 77.5),
+              ref_xy=(53.5, 71.0), lcsc=MES_LCSC["C_470uF"])
     connect_pad(cin, 1, nets["VM"])
     connect_pad(cin, 2, nets["GND"])
 
