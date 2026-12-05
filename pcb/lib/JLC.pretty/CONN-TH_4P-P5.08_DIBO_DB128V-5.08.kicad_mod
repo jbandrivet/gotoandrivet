@@ -37,7 +37,7 @@
 	(fp_poly (pts (xy -3.039999 3.499968) (xy -2.040001 3.499968) (xy -2.040001 4.999965) (xy -3.039999 4.999965) (xy -3.039999 3.499968)) (stroke (width 0) (type solid)) (fill solid) (layer "F.SilkS"))
 	(fp_poly (pts (xy -8.119999 3.499968) (xy -7.120001 3.499968) (xy -7.120001 4.999965) (xy -8.119999 4.999965) (xy -8.119999 3.499968)) (stroke (width 0) (type solid)) (fill solid) (layer "F.SilkS"))
 	(fp_poly (pts (xy -7.620000 2.499970) (xy -8.619998 3.499968) (xy -6.620002 3.499968) (xy -7.620000 2.499970)) (stroke (width 0) (type solid)) (fill solid) (layer "F.SilkS"))
-	(model "${KIPRJMOD}/lib/JLC_MES.3dshapes/CONN-TH_4P-P5.08_DIBO_DB128V-5.08.step"
+	(model "${KIPRJMOD}/../lib/JLC.3dshapes/CONN-TH_4P-P5.08_DIBO_DB128V-5.08.step"
 		(offset (xyz 0.000 0.000 0.000))
 		(scale (xyz 1 1 1))
 		(rotate (xyz 0 0 180))

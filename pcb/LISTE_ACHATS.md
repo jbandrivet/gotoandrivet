@@ -8,39 +8,37 @@ Les composants soudés sont repris des listes de fabrication (`pcb/fabrication/*
 
 Pour des drivers externes (DM542, DM556, TB6600...), un par axe. Boîtier de 202 x 140 x 35 mm.
 
-### Composants à souder sur la carte (39 pièces)
+### Composants de la carte, soudés par JLCPCB (43 pièces)
 
 | Désignation | Qté | Repères |
 |---|---|---|
-| 100nF | 3 | C_DIR C_EN C_STEP |
-| 100nF | 1 | C_DEC |
 | 100uF 63V | 1 | C_IN |
-| 220uF 16V | 1 | C_OUT |
+| 220uF 25V | 1 | C_OUT |
 | 220uF 63V | 4 | C_ALT C_AZ C_DEROT C_FOCUS |
-| 33uH 3A | 1 | L_BUCK |
-| 74ACT125 | 3 | U_DIR U_EN U_STEP |
+| 74ACT125 (CMS SOIC-14) | 3 | U_DIR U_EN U_STEP |
+| Barrette femelle 1 x 24, pas 2,54 mm (support du Teensy) | 2 | J_TEENSY1 J_TEENSY2 |
 | Barrette mâle 1 x 4, pas 2,54 mm | 3 | J_GPS J_PC_SERIAL J_RAQUETTE |
-| Bornier à vis 2 points, pas 5,08 mm | 5 | J_PWR_36V J_VM_ALT J_VM_AZ J_VM_DEROT J_VM_FOCUS |
+| Bornier à vis 2 points, pas 5,08 mm (DB128V) | 5 | J_PWR_36V J_VM_ALT J_VM_AZ J_VM_DEROT J_VM_FOCUS |
 | Bornier à vis 4 points, pas 3,5 mm | 4 | J_SIG_ALT J_SIG_AZ J_SIG_DEROT J_SIG_FOCUS |
-| Buzzer 12 mm | 1 | BZ1 |
-| Diode 1N4148 | 1 | D_BUZ |
+| Buzzer passif 12 mm, 5 V, 42 Ohm | 1 | BZ1 |
+| Condensateur 100nF, CMS 0805 | 4 | C_DEC C_DIR C_EN C_STEP |
+| Diode 1N4148W (CMS SOD-123) | 1 | D_BUZ |
 | Double diode Schottky MBR20100CT, 100 V 2 x 10 A, cathode commune (TO-220) | 1 | D_IN |
 | Fusible TR5 temporisé 4 A (Littelfuse 372) et son support | 1 | F_IN |
-| Jack d'alimentation 12 V | 1 | J_12V |
+| Inductance 33 uH 3,8 A, CMS blindée 12 x 12 mm | 1 | L_BUCK |
+| Jack d'alimentation 12 V, 5,5 x 2,1 mm | 1 | J_12V |
 | LM2596HVT-5.0 | 1 | U_LM2596 |
-| Réseau de résistances 4 x 10 kOhm, commun broche 1 (SIP5) | 1 | RN_EN |
-| Résistance 1 kOhm, 1/4 W | 1 | R_BUZ_B |
-| Résistance 10 kOhm, 1/4 W | 1 | R_BUZ_PD |
-| Résistance 68 Ohm, 1/4 W | 1 | R_BUZ |
-| SB560 (60V 5A) | 1 | D_SCHOTTKY |
-| Teensy 4.1 | 1 | U1 |
-| Transistor NPN PN2222A (TO-92, brochage E B C) | 1 | Q_BUZ |
+| Résistance 1 kOhm, CMS 0805 | 1 | R_BUZ_B |
+| Résistance 10 kOhm, CMS 0805 | 5 | R_BUZ_PD R_EN_ALT R_EN_AZ R_EN_DEROT R_EN_FOCUS |
+| Résistance 68 Ohm, CMS 1206 | 1 | R_BUZ |
+| SR560 (60V 5A) | 1 | D_SCHOTTKY |
+| Transistor NPN MMBT2222A (CMS SOT-23) | 1 | Q_BUZ |
 
 ### À prévoir en plus
 
 | Désignation | Qté | Pour |
 |---|---|---|
-| Barrette femelle 1 x 24, pas 2,54 mm | 2 | Support du Teensy (U1) : le Teensy s'enfiche, il n'est pas soudé |
+| Teensy 4.1 | 1 | S'enfiche sur J_TEENSY1 et J_TEENSY2 (barrettes femelles soudées par JLCPCB) |
 | Barrette mâle 1 x 24, pas 2,54 mm | 2 | À souder sous le Teensy, sauf s'il est vendu avec ses broches |
 | Driver de moteur pas à pas externe (DM542, DM556, TB6600...) | 1 par axe (2 à 4) | Branché sur J_VM (alimentation) et J_SIG (EN, STEP, DIR, GND) de son axe |
 | Presse-étoupe M20 x 1,5 à joint 2 trous (2 câbles de 4 à 6 mm) | 4 | Un par axe : câble d'alimentation et câble des signaux du driver |
@@ -54,38 +52,37 @@ Boîtier à imprimer en 3D (PETG conseillé dehors) : boitier_monture_ext_base.s
 
 Drivers au format StepStick sur la carte (TMC5160, TMC2209, A4988, DRV8825). Boîtier de 202 x 140 x 45 mm.
 
-### Composants à souder sur la carte (37 pièces)
+### Composants de la carte, soudés par JLCPCB (41 pièces)
 
 | Désignation | Qté | Repères |
 |---|---|---|
-| 100nF | 1 | C_DEC |
 | 100uF 63V | 1 | C_IN |
-| 220uF 16V | 1 | C_OUT |
+| 220uF 25V | 1 | C_OUT |
 | 220uF 63V | 4 | C_ALT C_AZ C_DEROT C_FOCUS |
-| 33uH 3A | 1 | L_BUCK |
+| Barrette femelle 1 x 24, pas 2,54 mm (support du Teensy) | 2 | J_TEENSY1 J_TEENSY2 |
 | Barrette femelle 1 x 8, pas 2,54 mm (support StepStick) | 8 | DRV_ALT_L DRV_ALT_R DRV_AZ_L DRV_AZ_R DRV_DEROT_L DRV_DEROT_R DRV_FOCUS_L DRV_FOCUS_R |
 | Barrette mâle 1 x 4, pas 2,54 mm | 3 | J_GPS J_PC_SERIAL J_RAQUETTE |
-| Bornier à vis 2 points, pas 5,08 mm | 1 | J_PWR_36V |
-| Bornier à vis 4 points, pas 5,08 mm | 4 | M_ALT M_AZ M_DEROT M_FOCUS |
-| Buzzer 12 mm | 1 | BZ1 |
-| Diode 1N4148 | 1 | D_BUZ |
+| Bornier à vis 2 points, pas 5,08 mm (DB128V) | 1 | J_PWR_36V |
+| Bornier à vis 4 points, pas 5,08 mm (DB128V) | 4 | M_ALT M_AZ M_DEROT M_FOCUS |
+| Buzzer passif 12 mm, 5 V, 42 Ohm | 1 | BZ1 |
+| Condensateur 100nF, CMS 0805 | 1 | C_DEC |
+| Diode 1N4148W (CMS SOD-123) | 1 | D_BUZ |
 | Double diode Schottky MBR20100CT, 100 V 2 x 10 A, cathode commune (TO-220) | 1 | D_IN |
 | Fusible TR5 temporisé 4 A (Littelfuse 372) et son support | 1 | F_IN |
-| Jack d'alimentation 12 V | 1 | J_12V |
+| Inductance 33 uH 3,8 A, CMS blindée 12 x 12 mm | 1 | L_BUCK |
+| Jack d'alimentation 12 V, 5,5 x 2,1 mm | 1 | J_12V |
 | LM2596HVT-5.0 | 1 | U_LM2596 |
-| Réseau de résistances 4 x 10 kOhm, commun broche 1 (SIP5) | 1 | RN_EN |
-| Résistance 1 kOhm, 1/4 W | 1 | R_BUZ_B |
-| Résistance 10 kOhm, 1/4 W | 1 | R_BUZ_PD |
-| Résistance 68 Ohm, 1/4 W | 1 | R_BUZ |
-| SB560 (60V 5A) | 1 | D_SCHOTTKY |
-| Teensy 4.1 | 1 | U1 |
-| Transistor NPN PN2222A (TO-92, brochage E B C) | 1 | Q_BUZ |
+| Résistance 1 kOhm, CMS 0805 | 1 | R_BUZ_B |
+| Résistance 10 kOhm, CMS 0805 | 5 | R_BUZ_PD R_EN_ALT R_EN_AZ R_EN_DEROT R_EN_FOCUS |
+| Résistance 68 Ohm, CMS 1206 | 1 | R_BUZ |
+| SR560 (60V 5A) | 1 | D_SCHOTTKY |
+| Transistor NPN MMBT2222A (CMS SOT-23) | 1 | Q_BUZ |
 
 ### À prévoir en plus
 
 | Désignation | Qté | Pour |
 |---|---|---|
-| Barrette femelle 1 x 24, pas 2,54 mm | 2 | Support du Teensy (U1) : le Teensy s'enfiche, il n'est pas soudé |
+| Teensy 4.1 | 1 | S'enfiche sur J_TEENSY1 et J_TEENSY2 (barrettes femelles soudées par JLCPCB) |
 | Barrette mâle 1 x 24, pas 2,54 mm | 2 | À souder sous le Teensy, sauf s'il est vendu avec ses broches |
 | Module driver StepStick (TMC5160, TMC2209, A4988 ou DRV8825) | 1 par axe (2 à 4) | Sur les supports de la carte ; TMC5160 réglé en SPI après fermeture des ponts à souder |
 | Presse-étoupe PG7 ou M12 x 1,5 (câble de 3 à 6,5 mm) | 8 | 4 moteurs, 36 V, raquette, GPS, PC |
@@ -98,21 +95,21 @@ Boîtier à imprimer en 3D (PETG conseillé dehors) : boitier_monture_base.stl e
 
 Télécommande à écran LCD 20 x 4. Facultative : la monture se pilote aussi depuis le PC. Boîtier de 113 x 158 x 39 mm.
 
-### Composants à souder sur la carte (14 pièces)
+### Composants de la carte, soudés par JLCPCB (15 pièces)
 
 | Désignation | Qté | Repères |
 |---|---|---|
+| Barrette femelle 1 x 24, pas 2,54 mm (support du Teensy) | 2 | J_TEENSY1 J_TEENSY2 |
 | Barrette mâle 1 x 4, pas 2,54 mm | 2 | J_GROVE J_LCD_I2C |
 | Bouton poussoir 6 x 6 mm, 4,3 mm de haut (boutons imprimés calés dessus) | 5 | SW_DOWN SW_ENTER SW_LEFT SW_RIGHT SW_UP |
 | MOSFET canal N BSS138 (SOT-23) | 2 | Q_SCL Q_SDA |
-| Résistance 10 kOhm, 1/4 W | 4 | R_SCL_3V3 R_SCL_5V R_SDA_3V3 R_SDA_5V |
-| Teensy 4.1 | 1 | U1 |
+| Résistance 10 kOhm, CMS 0805 | 4 | R_SCL_3V3 R_SCL_5V R_SDA_3V3 R_SDA_5V |
 
 ### À prévoir en plus
 
 | Désignation | Qté | Pour |
 |---|---|---|
-| Barrette femelle 1 x 24, pas 2,54 mm | 2 | Support du Teensy (U1) : le Teensy s'enfiche, il n'est pas soudé |
+| Teensy 4.1 | 1 | S'enfiche sur J_TEENSY1 et J_TEENSY2 (barrettes femelles soudées par JLCPCB) |
 | Barrette mâle 1 x 24, pas 2,54 mm | 2 | À souder sous le Teensy, sauf s'il est vendu avec ses broches |
 | Écran LCD 2004 I2C (20 x 4, adaptateur PCF8574 au dos, 98 ou 99 x 60 mm) | 1 | Freenove ou équivalent, trous M3 à 93 x 55 mm, adresse 0x27 ou 0x3F |
 | Entretoise M3 x 15 mm femelle-femelle | 4 | Écran sur la carte : plus longues que l'adaptateur I2C (12 mm s'il descend de moins de 11 mm) |
@@ -127,7 +124,7 @@ Boîtier à imprimer en 3D (PETG conseillé dehors) : boitier_raquette_base.stl,
 
 Facultative, pour les montures équatoriales : deux moteurs tournent les vis de réglage en azimut et en hauteur, commandés par le PC (onglet Mise en station du module Caméra). Carte de 110 x 85 mm, reliée au PC par l'USB de son Arduino Nano, moteurs en 12 V.
 
-### Composants à souder sur la carte (32 pièces)
+### Composants de la carte, soudés par JLCPCB (32 pièces)
 
 | Désignation | Qté | Repères |
 |---|---|---|

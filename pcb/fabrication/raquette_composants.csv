@@ -1,6 +1,6 @@
 Désignation;Quantité;Repères;Empreinte
+Barrette femelle 1 x 24, pas 2,54 mm (support du Teensy);2;J_TEENSY1 J_TEENSY2;PinSocket_1x24_P2.54mm_Vertical
 Barrette mâle 1 x 4, pas 2,54 mm;2;J_GROVE J_LCD_I2C;PinHeader_1x04_P2.54mm_Vertical
 Bouton poussoir 6 x 6 mm, 4,3 mm de haut (boutons imprimés calés dessus);5;SW_DOWN SW_ENTER SW_LEFT SW_RIGHT SW_UP;SW_PUSH_6mm
 MOSFET canal N BSS138 (SOT-23);2;Q_SCL Q_SDA;SOT-23_Handsoldering
-Résistance 10 kOhm, 1/4 W;4;R_SCL_3V3 R_SCL_5V R_SDA_3V3 R_SDA_5V;R_Axial_DIN0204_L3.6mm_D1.6mm_P2.54mm_Vertical
-Teensy 4.1;1;U1;Teensy41
+Résistance 10 kOhm, CMS 0805;4;R_SCL_3V3 R_SCL_5V R_SDA_3V3 R_SDA_5V;R_0805_2012Metric

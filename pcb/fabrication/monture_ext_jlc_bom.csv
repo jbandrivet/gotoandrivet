@@ -1,23 +1,22 @@
 Comment,Designator,Footprint,LCSC Part #
-74ACT125 DIP-14,"U_DIR,U_EN,U_STEP",DIP-14_W7.62mm,
-"Buzzer 12 mm, 5 V, pin pitch 7.6 mm",BZ1,Buzzer_12x9.5RM7.6,
-Ceramic capacitor 100nF 50 V,"C_DIR,C_EN,C_STEP",C_Disc_D3.0mm_W1.6mm_P2.50mm,
-Ceramic capacitor 100nF 50 V,C_DEC,C_Disc_D5.0mm_W2.5mm_P5.00mm,
-"DC barrel jack 5.5 x 2.1 mm, horizontal THT",J_12V,BarrelJack_Horizontal,
-Diode 1N4148 DO-35,D_BUZ,D_DO-35_SOD27_P2.54mm_Vertical_AnodeUp,
-Electrolytic capacitor 100uF 63V,C_IN,CP_Radial_D8.0mm_P3.50mm,
-Electrolytic capacitor 220uF 16V,C_OUT,CP_Radial_D8.0mm_P3.50mm,
-Electrolytic capacitor 220uF 63V,"C_ALT,C_AZ,C_DEROT,C_FOCUS",CP_Radial_D10.0mm_P5.00mm,
-LM2596HVT-5.0 TO-220,U_LM2596,TO-220-5_Vertical,
-MBR20100CT TO-220,D_IN,TO-220-3_Vertical,
-"Male pin header 1x4, pitch 2.54 mm, vertical","J_GPS,J_PC_SERIAL,J_RAQUETTE",PinHeader_1x04_P2.54mm_Vertical,
-PN2222A TO-92,Q_BUZ,TO-92_Inline_Wide,
-Radial power inductor 33uH 3A,L_BUCK,L_Radial_D12.5mm_P7.00mm_Fastron_09HCP,
-Resistor 10k ohm 1/4 W axial,R_BUZ_PD,R_Axial_DIN0204_L3.6mm_D1.6mm_P2.54mm_Vertical,
-Resistor 1k ohm 1/4 W axial,R_BUZ_B,R_Axial_DIN0204_L3.6mm_D1.6mm_P2.54mm_Vertical,
-Resistor 68 ohm 1/4 W axial,R_BUZ,R_Axial_DIN0204_L3.6mm_D1.6mm_P2.54mm_Vertical,
-"Resistor network 4 x 10k bussed, SIP-5, common pin 1",RN_EN,R_Array_SIP5,
-Schottky diode SB560 DO-201AD,D_SCHOTTKY,D_DO-201AD_P15.24mm_Horizontal,
-"Screw terminal block 2P, pitch 5.08 mm (Phoenix MKDS 1,5/2-5,08 or equivalent)","J_PWR_36V,J_VM_ALT,J_VM_AZ,J_VM_DEROT,J_VM_FOCUS","TerminalBlock_Phoenix_MKDS-1,5-2-5.08_1x02_P5.08mm_Horizontal",
-"Screw terminal block 4P, pitch 3.5 mm (Phoenix PT 1,5/4-3,5-H or equivalent)","J_SIG_ALT,J_SIG_AZ,J_SIG_DEROT,J_SIG_FOCUS","TerminalBlock_Phoenix_PT-1,5-4-3.5-H_1x04_P3.50mm_Horizontal",
-TR5 fuse 4 A time-lag (Littelfuse 372),F_IN,Fuse_Littelfuse_372_D8.50mm,
+74ACT125 SOIC-14,"U_DIR,U_EN,U_STEP",SOIC-14_3.9x8.7mm_P1.27mm,C113254
+Capacitor 100nF 50 V 0805,"C_DEC,C_DIR,C_EN,C_STEP",C_0805_2012Metric,C49678
+"DC barrel jack 5.5 x 2.1 mm, horizontal THT",J_12V,DC-IN-TH_XDJK-0051-025,C7498153
+"Diode 1N4148W, SOD-123",D_BUZ,D_SOD-123,C81598
+Electrolytic capacitor 100uF 63V,C_IN,CP_Radial_D8.0mm_P3.50mm,C2990945
+Electrolytic capacitor 220uF 25V,C_OUT,CP_Radial_D8.0mm_P3.50mm,C160162
+Electrolytic capacitor 220uF 63V,"C_ALT,C_AZ,C_DEROT,C_FOCUS",CP_Radial_D10.0mm_P5.00mm,C106670
+"Female header 1x24, pitch 2.54 mm, vertical","J_TEENSY1,J_TEENSY2",PinSocket_1x24_P2.54mm_Vertical,C2883741
+LM2596HVT-5.0 TO-220,U_LM2596,TO-220-5_Vertical,C22439327
+MBR20100CT TO-220,D_IN,TO-220-3_Vertical,C173465
+"Male pin header 1x4, pitch 2.54 mm, vertical","J_GPS,J_PC_SERIAL,J_RAQUETTE",PinHeader_1x04_P2.54mm_Vertical,C492403
+"NPN transistor MMBT2222A, SOT-23",Q_BUZ,SOT-23,C8512
+"Passive magnetic buzzer 12 mm, 5 V, 42 ohm",BZ1,BUZ-TH_BD12.0-P6.50-D0.8,C2687681
+"Power inductor 33 uH 3.8 A, shielded SMD 12 x 12 mm",L_BUCK,IND-SMD_L12.0-W12.0_CDRH125L125NP-470MC,C2983067
+Resistor 10k ohm 0805,"R_BUZ_PD,R_EN_ALT,R_EN_AZ,R_EN_DEROT,R_EN_FOCUS",R_0805_2012Metric,C17414
+Resistor 1k ohm 0805,R_BUZ_B,R_0805_2012Metric,C17513
+Resistor 68 ohm 1206 1/4 W,R_BUZ,R_1206_3216Metric,C17976
+Schottky diode SR560 DO-201AD,D_SCHOTTKY,D_DO-201AD_P15.24mm_Horizontal,C38272
+"Screw terminal block 2P, pitch 5.08 mm","J_PWR_36V,J_VM_ALT,J_VM_AZ,J_VM_DEROT,J_VM_FOCUS",CONN-TH_2P-P5.08_DIBO_DB128V-5.08,C2915639
+"Screw terminal block 4P, pitch 3.5 mm (Phoenix PT 1,5/4-3,5-H or equivalent)","J_SIG_ALT,J_SIG_AZ,J_SIG_DEROT,J_SIG_FOCUS","TerminalBlock_Phoenix_PT-1,5-4-3.5-H_1x04_P3.50mm_Horizontal",C2757925
+TR5 fuse 4 A time-lag (Littelfuse 372),F_IN,Fuse_Littelfuse_372_D8.50mm,C142763

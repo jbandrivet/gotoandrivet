@@ -51,7 +51,6 @@ DESIGNATIONS = {
     "TerminalBlock_Phoenix_PT-1,5-3-3.5-H_1x03_P3.50mm_Horizontal": "Bornier à vis 3 points, pas 3,5 mm",
     "Arduino_Nano": "Arduino Nano (ATmega328P, 5 V) : enfiché sur 2 barrettes femelles 1 x 15",
     "LED_D3.0mm": "LED verte 3 mm",
-    "D_DO-201AD_P12.70mm_Horizontal": "Diode Schottky 1N5822 (40 V, 3 A, DO-201AD)",
     # carte de mise en station, montée par JLCPCB
     "PinSocket_1x15_P2.54mm_Vertical": "Barrette femelle 1 x 15, pas 2,54 mm (support du Nano)",
     "CONN-TH_4P-P5.08_DIBO_DB128V-5.08": "Bornier à vis 4 points, pas 5,08 mm (DB128V)",
@@ -59,6 +58,14 @@ DESIGNATIONS = {
     "LED_0805_2012Metric": "LED verte CMS 0805",
     "D_SMA": "Diode Schottky SS54 (40 V, 5 A, SMA)",
     "Fuse_1812_4532Metric": "Fusible réarmable 2 A, 30 V (CMS 1812)",
+    # cartes monture et raquette, montées par JLCPCB
+    "PinSocket_1x24_P2.54mm_Vertical": "Barrette femelle 1 x 24, pas 2,54 mm (support du Teensy)",
+    "CONN-TH_2P-P5.08_DIBO_DB128V-5.08": "Bornier à vis 2 points, pas 5,08 mm (DB128V)",
+    "IND-SMD_L12.0-W12.0_CDRH125L125NP-470MC": "Inductance 33 uH 3,8 A, CMS blindée 12 x 12 mm",
+    "BUZ-TH_BD12.0-P6.50-D0.8": "Buzzer passif 12 mm, 5 V, 42 Ohm",
+    "SOIC-14_3.9x8.7mm_P1.27mm": "74ACT125 (CMS SOIC-14)",
+    "SOT-23": "Transistor NPN MMBT2222A (CMS SOT-23)",
+    "D_SOD-123": "Diode 1N4148W (CMS SOD-123)",
 }
 
 
@@ -73,8 +80,9 @@ def designation_achat(empreinte, valeur):
         return f"Fusible TR5 temporisé {calibre(valeur)} A (Littelfuse 372) et son support"
     if empreinte.startswith("R_Axial"):
         return f"Résistance {valeur[:-1] + ' kOhm' if valeur.endswith('k') else valeur + ' Ohm'}, 1/4 W"
-    if empreinte.startswith("R_0805"):
-        return f"Résistance {valeur[:-1] + ' kOhm' if valeur.endswith('k') else valeur + ' Ohm'}, CMS 0805"
+    if empreinte.startswith(("R_0805", "R_1206")):
+        return (f"Résistance {valeur[:-1] + ' kOhm' if valeur.endswith('k') else valeur + ' Ohm'}, "
+                f"CMS {empreinte[2:6]}")
     if empreinte.startswith("C_0805"):
         return f"Condensateur {valeur}, CMS 0805"
     if empreinte.startswith("CP_Elec"):
@@ -94,7 +102,7 @@ def gerbers(pcb, nom):
         with zipfile.ZipFile(SORTIE / f"{nom}_gerber.zip", "w", zipfile.ZIP_DEFLATED) as z:
             for f in sorted(Path(tmp).iterdir()):
                 # la date de création écrite par KiCad changerait le zip à chaque passage
-                texte = re.sub(r"(?m)^.*(CreationDate|TF\.CreationDate|; DRILL file .* date ).*\n", "",
+                texte = re.sub(r"(?m)^.*(CreationDate|TF\.CreationDate|; DRILL file .* date |G04 Created by ).*\n", "",
                                f.read_text(errors="replace"))
                 info = zipfile.ZipInfo(f.name, DATE_ZIP)
                 info.compress_type = zipfile.ZIP_DEFLATED
@@ -147,12 +155,19 @@ JLC_PIECES = {
     "LED_0805_2012Metric": "LED green 0805",
     "D_SMA": "Schottky diode SS54 40 V 5 A, SMA",
     "Fuse_1812_4532Metric": "Resettable fuse 2 A 30 V, 1812",
+    "PinSocket_1x24_P2.54mm_Vertical": "Female header 1x24, pitch 2.54 mm, vertical",
+    "CONN-TH_2P-P5.08_DIBO_DB128V-5.08": "Screw terminal block 2P, pitch 5.08 mm",
+    "IND-SMD_L12.0-W12.0_CDRH125L125NP-470MC": "Power inductor 33 uH 3.8 A, shielded SMD 12 x 12 mm",
+    "BUZ-TH_BD12.0-P6.50-D0.8": "Passive magnetic buzzer 12 mm, 5 V, 42 ohm",
+    "SOT-23": "NPN transistor MMBT2222A, SOT-23",
+    "D_SOD-123": "Diode 1N4148W, SOD-123",
 }
 JLC_TYPES = (("CP_Radial", "Electrolytic capacitor {v}"), ("C_Disc", "Ceramic capacitor {v} 50 V"),
              ("R_Axial", "Resistor {v} ohm 1/4 W axial"), ("L_Radial", "Radial power inductor {v}"),
              ("D_DO-35", "Diode {v} DO-35"), ("D_DO-201AD", "Schottky diode {v} DO-201AD"),
              ("DIP-14", "{v} DIP-14"), ("TO-220", "{v} TO-220"), ("TO-92", "{v} TO-92"),
-             ("SOT-23", "{v} N-MOSFET SOT-23"), ("R_0805", "Resistor {v} ohm 0805"),
+             ("SOT-23_Handsoldering", "{v} N-MOSFET SOT-23"), ("R_0805", "Resistor {v} ohm 0805"),
+             ("R_1206", "Resistor {v} ohm 1206 1/4 W"), ("SOIC-14", "{v} SOIC-14"),
              ("C_0805", "Capacitor {v} 50 V 0805"), ("CP_Elec", "Electrolytic capacitor {v} SMD"))
 
 
@@ -169,7 +184,7 @@ def jlc_piece(empreinte, valeur):
 
 # Pièces dont la référence LCSC est notée dans la carte (champ « LCSC ») : JLCPCB les pose avec SON
 # empreinte (EasyEDA), dont l'origine et l'orientation diffèrent souvent de celles de KiCad. Les
-# empreintes JLCPCB sont rangées dans <carte>/lib/JLC_CPL.pretty/<LCSC>.kicad_mod ; on cherche la rotation
+# empreintes JLCPCB sont rangées dans pcb/lib/JLC_CPL.pretty/<LCSC>.kicad_mod ; on cherche la rotation
 # (0, 90, 180, 270) et la position qui posent leurs pastilles sur celles de la carte : ce sont elles
 # qu'on écrit dans le fichier de placement.
 # Numérotation différente : KiCad met la cathode en 1, ces empreintes JLCPCB en 2.
@@ -187,12 +202,26 @@ def jlc_placement(f, lcsc, dossier):
     if ref is None:
         raise SystemExit(f"{f.GetReference()} : empreinte JLCPCB {lcsc} absente de {dossier}")
     correspondance = JLC_PASTILLES.get(lcsc, {})
+    numeros = [q.GetNumber() for q in f.Pads() if q.GetNumber()]
+    par_position = len(set(numeros)) != len(numeros)   # bouton 6 x 6 : pastilles 1, 2, 1, 2
     cibles = {q.GetNumber(): q.GetPosition() for q in f.Pads() if q.GetNumber()}
+    toutes = [q.GetPosition() for q in f.Pads() if q.GetNumber()]
     meilleur = None
     for rot in (0, 90, 180, 270):
         ref.SetOrientationDegrees(rot)
         ref.SetPosition(pcbnew.VECTOR2I(0, 0))
         siennes = {q.GetNumber(): q.GetPosition() for q in ref.Pads()}
+        if par_position:
+            if len(siennes) != len(toutes):
+                continue
+            # même centre, puis chaque pastille JLCPCB sur la plus proche de la carte
+            dx = sum(c.x for c in toutes) / len(toutes) - sum(s.x for s in siennes.values()) / len(siennes)
+            dy = sum(c.y for c in toutes) / len(toutes) - sum(s.y for s in siennes.values()) / len(siennes)
+            ecart = max(min(((c.x - s.x - dx) ** 2 + (c.y - s.y - dy) ** 2) ** 0.5 for c in toutes)
+                        for s in siennes.values())
+            if meilleur is None or ecart < meilleur[0]:
+                meilleur = (ecart, dx, dy, rot)
+            continue
         paires = [(cibles[k], siennes[correspondance.get(k, k)]) for k in cibles
                   if correspondance.get(k, k) in siennes]
         if len(paires) != len(siennes):
@@ -212,7 +241,7 @@ def jlc_placement(f, lcsc, dossier):
 def jlc(pcb, nom):
     board = pcbnew.LoadBoard(str(pcb))
     groupes, cpl = defaultdict(list), []
-    dossier_jlc = pcb.parent / "lib" / "JLC_CPL.pretty"
+    dossier_jlc = pcb.parent.parent / "lib" / "JLC_CPL.pretty"
     for f in board.GetFootprints():
         empreinte = str(f.GetFPID().GetLibItemName())
         if f.GetAttributes() & (pcbnew.FP_EXCLUDE_FROM_BOM | pcbnew.FP_BOARD_ONLY) \

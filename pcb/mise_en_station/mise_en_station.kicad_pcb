@@ -4284,7 +4284,7 @@
 			(uuid "1e5ac9b4-bd90-4f80-a980-10b978e2a880")
 		)
 		(embedded_fonts no)
-		(model "${KIPRJMOD}/lib/JLC_MES.3dshapes/CONN-TH_4P-P5.08_DIBO_DB128V-5.08.step"
+		(model "${KIPRJMOD}/../lib/JLC.3dshapes/CONN-TH_4P-P5.08_DIBO_DB128V-5.08.step"
 			(offset
 				(xyz 0 0 0)
 			)
@@ -8903,7 +8903,7 @@
 			(uuid "47d0cad6-6b42-4040-86ce-f93268add015")
 		)
 		(embedded_fonts no)
-		(model "${KIPRJMOD}/lib/JLC_MES.3dshapes/CONN-TH_4P-P5.08_DIBO_DB128V-5.08.step"
+		(model "${KIPRJMOD}/../lib/JLC.3dshapes/CONN-TH_4P-P5.08_DIBO_DB128V-5.08.step"
 			(offset
 				(xyz 0 0 0)
 			)

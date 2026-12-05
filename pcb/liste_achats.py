@@ -28,7 +28,7 @@ CARTES = (
 )
 
 TEENSY = [
-    ("Barrette femelle 1 x 24, pas 2,54 mm", 2, "Support du Teensy (U1) : le Teensy s'enfiche, il n'est pas soudé"),
+    ("Teensy 4.1", 1, "S'enfiche sur J_TEENSY1 et J_TEENSY2 (barrettes femelles soudées par JLCPCB)"),
     ("Barrette mâle 1 x 24, pas 2,54 mm", 2, "À souder sous le Teensy, sauf s'il est vendu avec ses broches"),
 ]
 BOITIER_MONTURE = [
@@ -124,7 +124,7 @@ def ecrire():
     for carte, titre, texte in CARTES:
         lignes = composants(carte)
         md += [f"## {titre}", "", texte, "",
-               f"### Composants à souder sur la carte ({sum(int(q) for _, q, _ in lignes)} pièces)", ""]
+               f"### Composants de la carte, soudés par JLCPCB ({sum(int(q) for _, q, _ in lignes)} pièces)", ""]
         md += tableau(lignes, ("Désignation", "Qté", "Repères")) + [""]
         md += ["### À prévoir en plus", ""]
         md += tableau(EN_PLUS[carte], ("Désignation", "Qté", "Pour")) + [""]

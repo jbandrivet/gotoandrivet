@@ -297,7 +297,7 @@ def _add_monture_power(board, nets):
     d_schottky.SetValue("SB560 (60V 5A)")   # 1N5822 = 40V seulement, trop juste sous 36V
     d_schottky.SetPosition(pcbnew.VECTOR2I(pcbnew.FromMM(14), pcbnew.FromMM(94)))
     board.Add(d_schottky)
-    add_label(board, "SB560", 12, 97)
+    add_label(board, "SR560", 12, 97)
     connect_pad(d_schottky, 1, nets["SW_NODE"])
     connect_pad(d_schottky, 2, nets["GND"])
 
@@ -306,7 +306,7 @@ def _add_monture_power(board, nets):
     inductor.SetValue("33uH 3A")
     inductor.SetPosition(pcbnew.VECTOR2I(pcbnew.FromMM(33), pcbnew.FromMM(82)))
     board.Add(inductor)
-    add_label(board, "33uH", 30, 76)
+    add_label(board, "33uH", 36.5, 82)   # sur le corps de l'inductance CMS 12 x 12 mm
     connect_pad(inductor, 1, nets["SW_NODE"])
     connect_pad(inductor, 2, nets["+5V"])
 
@@ -315,7 +315,7 @@ def _add_monture_power(board, nets):
     c_out.SetValue("220uF 16V")
     c_out.SetPosition(pcbnew.VECTOR2I(pcbnew.FromMM(35), pcbnew.FromMM(97)))
     board.Add(c_out)
-    add_label(board, "16V", 36.75, 102.3)
+    add_label(board, "25V", 36.75, 102.3)
     connect_pad(c_out, 1, nets["+5V"])
     connect_pad(c_out, 2, nets["GND"])
 
@@ -604,6 +604,13 @@ def create_monture_pcb_36v(output_dir):
     connect_pad(teensy, 29, nets["SPI_CS_FOCUS"])  # broche 37
     _add_en_pullups(board, nets)
 
+    # Montage par JLCPCB
+    _jlc_monture(board, nets)
+    for ax in MONTURE_AXES:
+        _jlc_same_pads(board, f"M_{ax}", LIB_JLC, "CONN-TH_4P-P5.08_DIBO_DB128V-5.08", JLC_LCSC["TERM4_508"])
+        for side in ("L", "R"):
+            _jlc_swap(board, f"DRV_{ax}_{side}", lcsc=JLC_LCSC["SOCKET_8"])
+
     # Guide de câblage sérigraphié sur le PCB
     add_guide(board, ("CABLAGE MOTEURS :",
                       "BOBINE 1 = 1B-1A, BOBINE 2 = 2A-2B",
@@ -687,32 +694,26 @@ def create_monture_ext_pcb(output_dir):
     sel_ch = ((1, 2, 3), (4, 5, 6), (10, 9, 8), (13, 12, 11))
     for k, s in enumerate(("STEP", "DIR", "EN")):
         x0, y0 = 45.0 + 22.5 * k, 50.0
-        u = pcbnew.FootprintLoad(LIB_DIP, "DIP-14_W7.62mm")
-        u.SetReference(f"U_{s}")
-        u.SetValue("74ACT125")
-        u.SetOrientationDegrees(90)
-        u.SetPosition(pcbnew.VECTOR2I(pcbnew.FromMM(x0), pcbnew.FromMM(y0)))
-        board.Add(u)
-        place_field(u.Reference(), x0 + 7.62, y0 - 4.7)   # dans le corps du boîtier
-        # Ces deux OE rejoignent le GND par une piste : entre les pistes du dessous, le plan GND n'a pas la
-        # place de leurs deux branches thermiques (erreur starved_thermal). Ils restent hors du plan.
+        # SOIC-14 au centre de l'ancien DIP-14 (pastille 1 en bas à gauche), soudé par JLCPCB
+        u = _fp(board, LIB_SOIC, "SOIC-14_3.9x8.7mm_P1.27mm", f"U_{s}", "74ACT125", (x0 + 7.62, y0 - 3.81),
+                rot=90, ref_xy=(x0 + 7.62, y0 + 1.4), lcsc=JLC_LCSC["74ACT125"])
+        add_label(board, "74ACT125", x0 + 7.62, y0 - 3.81)
+        # GND (7) et OE (1, 4, 10, 13) : un via chacun vers le plan de masse du dessous
         for pad in u.Pads():
-            if (s, pad.GetNumber()) in (("STEP", "10"), ("EN", "13")):
-                pad.SetLocalZoneConnection(pcbnew.ZONE_CONNECTION_NONE)
-        add_label(board, "74ACT125", x0 + 7.62, y0 - 2.8)
+            if pad.GetNumber() in ("1", "4", "7", "10", "13"):
+                p = pad.GetPosition()
+                px, py = pcbnew.ToMM(p.x), pcbnew.ToMM(p.y)
+                vy = py + (2.2 if py > y0 - 3.81 else -2.2)
+                add_track(board, px, py, px, vy, 0.4, pcbnew.F_Cu, nets["GND"])
+                add_via(board, px, vy, nets["GND"])
         connect_pad(u, 7, nets["GND"])
         connect_pad(u, 14, nets["+5V"])
         for ax, (oe, a, y) in zip(MONTURE_AXES, sel_ch):
             connect_pad(u, oe, nets["GND"])
             connect_pad(u, a, nets[f"{ax}_{s}"])
             connect_pad(u, y, nets[f"{ax}_{s}_EXT"])
-        c = pcbnew.FootprintLoad(LIB_CAP, "C_Disc_D3.0mm_W1.6mm_P2.50mm")
-        c.SetReference(f"C_{s}")
-        c.SetValue("100nF")
-        c.SetOrientationDegrees(90)
-        c.SetPosition(pcbnew.VECTOR2I(pcbnew.FromMM(x0 - 3.4), pcbnew.FromMM(y0 - 5.5)))
-        board.Add(c)
-        place_field(c.Reference(), x0 - 3.4, y0 - 9.8)
+        c = _fp(board, LIB_CAP_SMD, "C_0805_2012Metric", f"C_{s}", "100nF", (x0 - 3.4, y0 - 6.75), rot=90,
+                ref_xy=(x0 - 3.4, y0 - 9.8), lcsc=JLC_LCSC["C_100nF"])
         connect_pad(c, 1, nets["GND"])
         connect_pad(c, 2, nets["+5V"])
     add_label(board, "TAMPONS 5V", 75.0, 38.2)
@@ -720,6 +721,12 @@ def create_monture_ext_pcb(output_dir):
     _add_monture_teensy_periph(board, nets)
     # En bas à droite : laisse libre le couloir Teensy -> connecteurs raquette/GPS
     _add_en_pullups(board, nets, x=110.0, y=86.0, rot=0, label_xy=(115.08, 88.6), label_angle=0)
+
+    # Montage par JLCPCB
+    _jlc_monture(board, nets)
+    for ax in MONTURE_AXES:
+        _jlc_same_pads(board, f"J_VM_{ax}", LIB_JLC, "CONN-TH_2P-P5.08_DIBO_DB128V-5.08", JLC_LCSC["TERM2_508"])
+        _jlc_swap(board, f"J_SIG_{ax}", lcsc=JLC_LCSC["TERM4_35"])
 
     add_guide(board, ("DRIVERS EXTERNES :",
                       "VM/GND : alim. du driver (12-36V)",
@@ -879,6 +886,18 @@ def create_raquette_pcb(output_dir):
     _add_parts(board, nets, I2C_LEVEL_SHIFTER)
     add_label(board, "I2C 3V3 <> 5V", 30.0, 95.7)
 
+    # Montage par JLCPCB
+    for ref, *_ in I2C_LEVEL_SHIFTER:
+        if ref.startswith("Q_"):
+            _jlc_swap(board, ref, lcsc=JLC_LCSC["BSS138"])
+        else:
+            _jlc_swap(board, ref, LIB_RES_SMD, "R_0805_2012Metric", JLC_LCSC["R_10k"])
+    for ref, *_ in buttons:
+        _jlc_swap(board, ref, lcsc=JLC_LCSC["SW_6x6"])
+    for ref in ("J_LCD_I2C", "J_GROVE"):
+        _jlc_swap(board, ref, lcsc=JLC_LCSC["HEADER_4"])
+    _teensy_on_sockets(board)
+
     board.BuildConnectivity()
 
     pcb_path = os.path.join(output_dir, "raquette.kicad_pcb")
@@ -922,7 +941,7 @@ LIB_CAP_SMD = "/usr/share/kicad/footprints/Capacitor_SMD.pretty"
 LIB_LED_SMD = "/usr/share/kicad/footprints/LED_SMD.pretty"
 LIB_DIODE_SMD = "/usr/share/kicad/footprints/Diode_SMD.pretty"
 # Empreintes JLCPCB (EasyEDA, par easyeda2kicad) des pièces dont les pattes diffèrent de l'empreinte KiCad
-LIB_JLC_MES = os.path.join(os.path.dirname(os.path.abspath(__file__)), "mise_en_station", "lib", "JLC_MES.pretty")
+LIB_JLC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "lib", "JLC.pretty")
 MES_LCSC = {
     "R_10k": "C17414", "R_1k": "C17513", "R_47k": "C17713", "C_100nF": "C49678",
     "LED": "C2297",          # LED verte 0805 KT-0805G
@@ -978,6 +997,200 @@ def _connect_along(fp, nets_in_order, axis=0):
         q.SetNet(net)
 
 
+# =============================================================================
+# MONTAGE PAR JLCPCB DES CARTES MONTURE ET RAQUETTE
+# =============================================================================
+# Les cartes sont dessinées avec leurs pièces d'origine, puis chaque pièce est remplacée par celle que
+# JLCPCB soude : petits composants en CMS (mêmes signaux, même centre), connecteurs et pièces de
+# puissance traversants. Le Teensy s'enfiche sur deux barrettes femelles soudées par l'usine.
+LIB_SOIC = "/usr/share/kicad/footprints/Package_SO.pretty"
+JLC_LCSC = {
+    "R_10k": "C17414", "R_1k": "C17513", "R_68": "C17976", "C_100nF": "C49678",
+    "SOCKET_8": "C27438", "SOCKET_24": "C2883741", "HEADER_4": "C492403",
+    "TERM2_508": "C2915639",   # DB128V-5.08-2P
+    "TERM4_508": "C2915641",   # DB128V-5.08-4P
+    "TERM4_35": "C2757925",    # DB125-3.5-4P
+    "JACK": "C7498153", "SW_6x6": "C455089",
+    "BUZZER": "C2687681",      # buzzer passif électromagnétique 12 mm, 5 V, 42 ohms, pas de 6,5 mm
+    "C_220u_63V": "C106670", "C_100u_63V": "C2990945", "C_220u_25V": "C160162",
+    "L_33u": "C2983067",       # 33 uH 3,8 A, CMS blindée 12 x 12 mm
+    "LM2596HV": "C22439327", "MBR20100CT": "C173465", "SR560": "C38272", "F_T4A": "C142763",
+    "74ACT125": "C113254", "MMBT2222A": "C8512", "1N4148W": "C81598", "BSS138": "C82045",
+}
+
+
+def _jlc_swap(board, ref, lib=None, name=None, lcsc=None, value=None, anchor=None, pad_map=None, rot=None):
+    """Remplace l'empreinte « ref » (lib/name ; sans eux, la garde et ne fait qu'ajouter la référence
+    LCSC). Elle est posée au même centre des pastilles, ou avec la pastille « anchor » au même endroit,
+    et reprend les signaux par numéro de pastille (pad_map : nouvelle pastille -> ancienne)."""
+    old = board.FindFootprintByReference(ref)
+    fp = old
+    if lib:
+        nets = {q.GetNumber(): q.GetNet() for q in old.Pads()}
+        fp = pcbnew.FootprintLoad(lib, name)
+        fp.SetReference(ref)
+        fp.SetValue(old.GetValue())
+        fp.SetOrientationDegrees(old.GetOrientationDegrees() if rot is None else rot)
+
+        def repere(f):
+            ps = [q.GetPosition() for q in f.Pads() if anchor is None or q.GetNumber() == str(anchor)]
+            return (sum(p.x for p in ps) // len(ps), sum(p.y for p in ps) // len(ps))
+        (ox, oy), (nx, ny) = repere(old), repere(fp)
+        fp.SetPosition(pcbnew.VECTOR2I(int(ox - nx), int(oy - ny)))
+        board.Add(fp)
+        r_old = old.Reference()
+        fp.Reference().SetVisible(r_old.IsVisible())
+        place_field(fp.Reference(), pcbnew.ToMM(r_old.GetPosition().x), pcbnew.ToMM(r_old.GetPosition().y),
+                    angle=r_old.GetTextAngleDegrees(), width_mm=pcbnew.ToMM(r_old.GetTextWidth()))
+        fp.Value().SetVisible(False)
+        for q in fp.Pads():
+            n = (pad_map or {}).get(q.GetNumber(), q.GetNumber())
+            if n in nets:
+                q.SetNet(nets[n])
+        board.Remove(old)
+    if value:
+        fp.SetValue(value)
+    if lcsc:
+        fp.SetField("LCSC", lcsc)
+        fp.GetField("LCSC").SetVisible(False)
+    return fp
+
+
+def _jlc_same_pads(board, ref, lib, name, lcsc):
+    """Connecteur JLCPCB aux mêmes trous que l'ancien (pastille 1 au même endroit, même rotation)."""
+    old = {(q.GetNumber(), q.GetPosition().x, q.GetPosition().y) for q in board.FindFootprintByReference(ref).Pads()}
+    fp = _jlc_swap(board, ref, lib, name, lcsc, anchor=1)
+    new = {(q.GetNumber(), q.GetPosition().x, q.GetPosition().y) for q in fp.Pads()}
+    ecart = max(min(abs(a[1] - b[1]) + abs(a[2] - b[2]) for b in old if b[0] == a[0]) for a in new)
+    assert pcbnew.ToMM(ecart) < 0.25, (ref, pcbnew.ToMM(ecart))
+    return fp
+
+
+def _jlc_pullups(board, nets, ref="RN_EN"):
+    """Réseau SIP5 (commun en 1) -> une résistance 10k CMS par broche, en travers de la rangée."""
+    rn = board.FindFootprintByReference(ref)
+    pads = sorted(rn.Pads(), key=lambda q: int(q.GetNumber()))
+    commun = pads[0].GetNet()
+    vertical = pads[0].GetPosition().x == pads[1].GetPosition().x
+    for q, ax in zip(pads[1:], MONTURE_AXES):
+        p = q.GetPosition()
+        r = _fp(board, LIB_RES_SMD, "R_0805_2012Metric", f"R_EN_{ax}", "10k",
+                (pcbnew.ToMM(p.x), pcbnew.ToMM(p.y)), rot=0 if vertical else 90, hide_ref=True,
+                lcsc=JLC_LCSC["R_10k"])
+        connect_pad(r, 1, commun)
+        connect_pad(r, 2, q.GetNet())
+    board.Remove(rn)
+
+
+def _teensy_on_sockets(board, ref="U1"):
+    """Le Teensy s'enfiche sur deux barrettes femelles 1 x 24 soudées par JLCPCB : son empreinte sert de
+    gabarit (place et signal de chaque broche), puis elle est remplacée par les barrettes ; son contour
+    reste en sérigraphie."""
+    teensy = board.FindFootprintByReference(ref)
+    cle = lambda p: (round(pcbnew.ToMM(p.x), 2), round(pcbnew.ToMM(p.y), 2))
+    for n0, sref in ((1, "J_TEENSY1"), (25, "J_TEENSY2")):
+        row = {q.GetNumber(): q for q in teensy.Pads() if q.GetNumber().isdigit() and n0 <= int(q.GetNumber()) < n0 + 24}
+        cible = {cle(q.GetPosition()): q.GetNet() for q in row.values()}
+        for rot in (90, 270, 0, 180):
+            s = _fp(board, LIB_SOCKET, "PinSocket_1x24_P2.54mm_Vertical", sref, "Teensy 4.1", (0, 0), rot=rot,
+                    hide_ref=True, lcsc=JLC_LCSC["SOCKET_24"])
+            s.SetPosition(row[str(n0)].GetPosition())
+            if {cle(q.GetPosition()) for q in s.Pads()} == set(cible):
+                break
+            board.Remove(s)
+        else:
+            raise RuntimeError("barrette du Teensy mal placée")
+        for q in s.Pads():
+            q.SetNet(cible[cle(q.GetPosition())])
+    rows = [q.GetPosition() for q in teensy.Pads() if q.GetNumber().isdigit() and int(q.GetNumber()) <= 48]
+    x0, x1 = min(p.x for p in rows), max(p.x for p in rows)
+    y0, y1 = min(p.y for p in rows), max(p.y for p in rows)
+    m = pcbnew.FromMM(1.6)   # module de 61 x 17,8 mm
+    add_rect_silk(board, pcbnew.ToMM(x0 - m), pcbnew.ToMM(y0 - m), pcbnew.ToMM(x1 + m), pcbnew.ToMM(y1 + m),
+                  width_mm=0.15)
+    add_label(board, "TEENSY 4.1", pcbnew.ToMM((x0 + x1) // 2), pcbnew.ToMM((y0 + y1) // 2))
+    board.Remove(teensy)
+
+
+def _jlc_monture(board, nets):
+    """Pièces communes aux deux cartes monture (alimentation, buck, buzzer, Teensy, connecteurs)."""
+    jack = _jlc_same_pads(board, "J_12V", LIB_JLC, "DC-IN-TH_XDJK-0051-025", JLC_LCSC["JACK"])
+    # Le jack dépasse du bord de 1,9 mm, comme l'ancien (découpe du boîtier) : sérigraphie coupée au bord
+    bord = pcbnew.FromMM(0.5)
+    for it in list(jack.GraphicalItems()):
+        if it.GetLayer() == pcbnew.F_SilkS and isinstance(it, pcbnew.PCB_SHAPE):
+            s, e = it.GetStart(), it.GetEnd()
+            if s.x < bord and e.x < bord:
+                jack.Remove(it)
+            elif s.x < bord:
+                it.SetStart(pcbnew.VECTOR2I(bord, s.y))
+            elif e.x < bord:
+                it.SetEnd(pcbnew.VECTOR2I(bord, e.y))
+    _jlc_same_pads(board, "J_PWR_36V", LIB_JLC, "CONN-TH_2P-P5.08_DIBO_DB128V-5.08", JLC_LCSC["TERM2_508"])
+    _jlc_swap(board, "D_IN", lcsc=JLC_LCSC["MBR20100CT"])
+    _jlc_swap(board, "F_IN", lcsc=JLC_LCSC["F_T4A"])
+    _jlc_swap(board, "C_IN", lcsc=JLC_LCSC["C_100u_63V"])
+    _jlc_swap(board, "C_OUT", lcsc=JLC_LCSC["C_220u_25V"], value="220uF 25V")
+    _jlc_swap(board, "U_LM2596", lcsc=JLC_LCSC["LM2596HV"])
+    _jlc_swap(board, "D_SCHOTTKY", lcsc=JLC_LCSC["SR560"], value="SR560 (60V 5A)")
+    _jlc_swap(board, "L_BUCK", LIB_JLC, "IND-SMD_L12.0-W12.0_CDRH125L125NP-470MC", JLC_LCSC["L_33u"],
+              value="33uH 3,8A", rot=180)   # pastille 1 (SW_NODE) à gauche, côté LM2596
+    _jlc_swap(board, "C_DEC", LIB_CAP_SMD, "C_0805_2012Metric", JLC_LCSC["C_100nF"])
+    _jlc_swap(board, "BZ1", LIB_JLC, "BUZ-TH_BD12.0-P6.50-D0.8", JLC_LCSC["BUZZER"])
+    _jlc_swap(board, "Q_BUZ", LIB_SOT_SMD, "SOT-23", JLC_LCSC["MMBT2222A"], value="MMBT2222A",
+              pad_map={"1": "2", "2": "1"})        # SOT-23 : 1 base, 2 émetteur, 3 collecteur
+    _jlc_swap(board, "R_BUZ_B", LIB_RES_SMD, "R_0805_2012Metric", JLC_LCSC["R_1k"])
+    _jlc_swap(board, "R_BUZ_PD", LIB_RES_SMD, "R_0805_2012Metric", JLC_LCSC["R_10k"])
+    _jlc_swap(board, "R_BUZ", LIB_RES_SMD, "R_1206_3216Metric", JLC_LCSC["R_68"])   # 1/4 W
+    _jlc_swap(board, "D_BUZ", LIB_DIODE_SMD, "D_SOD-123", JLC_LCSC["1N4148W"], value="1N4148W")
+    for ref in ("J_RAQUETTE", "J_GPS", "J_PC_SERIAL"):
+        _jlc_swap(board, ref, lcsc=JLC_LCSC["HEADER_4"])
+    for ax in MONTURE_AXES:
+        _jlc_swap(board, f"C_{ax}", lcsc=JLC_LCSC["C_220u_63V"])
+    _jlc_pullups(board, nets)
+    _teensy_on_sockets(board)
+    _buck_tracks(board, nets)
+
+
+# Pistes du buck, tracées ici et verrouillées : courtes boucles du découpage, et broches du LM2596 au
+# pas de 1,7 mm, où une piste de puissance de 1,5 mm ne passe pas (amorces de 0,8 mm). Le routeur
+# automatique relie ensuite C_IN, C_OUT et la masse au reste de la carte.
+# (net, couche, largeur, points)
+BUCK_TRACKS = (
+    ("+36V", "F", 0.8, ((18.0, 84.0), (18.0, 86.5))),
+    ("+36V", "B", 1.5, ((18.0, 86.5), (10.0, 86.5), (8.5, 85.0), (8.5, 84.0))),
+    ("SW_NODE", "F", 0.8, ((19.7, 84.0), (19.7, 79.5))),
+    ("SW_NODE", "F", 1.5, ((19.7, 79.5), (21.13, 78.07), (25.95, 78.07), (29.88, 82.0), (31.1, 82.0))),
+    ("SW_NODE", "B", 1.5, ((19.7, 79.5), (26.6, 79.5), (26.6, 91.0), (15.5, 91.0), (14.0, 92.5), (14.0, 94.0))),
+    ("GND", "F", 0.8, ((21.4, 84.0), (21.4, 88.14))),
+    ("GND", "F", 0.8, ((24.8, 84.0), (24.8, 88.21))),
+    ("GND", "F", 1.5, ((21.4, 87.79), (24.8, 87.79))),
+    ("GND", "F", 1.5, ((24.8, 88.21), (29.24, 92.65), (29.24, 94.0))),
+    ("GND", "F", 1.5, ((21.4, 88.14), (19.64, 89.9), (17.38, 89.9), (12.0, 84.52), (12.0, 84.0))),
+    ("GND", "F", 0.8, ((23.45, 102.0), (25.0, 102.0))),
+    ("GND", "F", 1.5, ((25.0, 102.0), (29.24, 97.76), (29.24, 94.0))),
+    ("GND", "B", 1.5, ((25.0, 102.0), (33.5, 102.0), (38.5, 97.0))),
+    ("+5V", "F", 0.8, ((23.1, 84.0), (23.1, 80.21))),
+    ("+5V", "F", 1.5, ((23.1, 80.21), (23.65, 80.21), (26.6, 83.16), (26.6, 86.9), (34.33, 86.9), (39.23, 82.0),
+                       (41.9, 82.0))),   # sous la pastille SW_NODE de L_BUCK
+    ("+5V", "F", 1.5, ((34.33, 86.9), (34.33, 96.33), (35.0, 97.0))),
+    ("+5V", "F", 0.8, ((21.55, 102.0), (20.0, 102.0))),
+    ("+5V", "B", 1.5, ((20.0, 102.0), (25.0, 97.0), (35.0, 97.0))),
+)
+BUCK_VIAS = (("+36V", 18.0, 86.5), ("SW_NODE", 19.7, 79.5), ("GND", 25.0, 102.0), ("+5V", 20.0, 102.0))
+
+
+def _buck_tracks(board, nets):
+    debut = len(board.GetTracks())
+    for net, couche, largeur, pts in BUCK_TRACKS:
+        for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+            add_track(board, x0, y0, x1, y1, largeur, pcbnew.F_Cu if couche == "F" else pcbnew.B_Cu, nets[net])
+    for net, x, y in BUCK_VIAS:
+        add_via(board, x, y, nets[net], size_mm=1.2, drill_mm=0.6)
+    for item in list(board.GetTracks())[debut:]:
+        item.SetLocked(True)
+
+
 def create_mise_en_station_pcb(output_dir):
     """Carte de mise en station robotisée : Arduino Nano + 2 supports StepStick (TMC2209, A4988, DRV8825)."""
     os.makedirs(output_dir, exist_ok=True)
@@ -996,7 +1209,7 @@ def create_mise_en_station_pcb(output_dir):
     for ax, nom, cx in MES_AXES:
         # Pastilles en y = 8, de cx - 7,62 à cx + 7,62 (comme l'ancien Phoenix MKDS), entrée des fils
         # vers le bord de la carte
-        term = _fp_pad_at(board, LIB_JLC_MES, "CONN-TH_4P-P5.08_DIBO_DB128V-5.08", f"M_{ax}", f"MOTEUR {ax}",
+        term = _fp_pad_at(board, LIB_JLC, "CONN-TH_4P-P5.08_DIBO_DB128V-5.08", f"M_{ax}", f"MOTEUR {ax}",
                           1, (cx + (7.62 if MES_TERM_ROT == 180 else -7.62), 8), rot=MES_TERM_ROT, ref_xy=(cx, 11.81), lcsc=MES_LCSC["TERM_4"])
         _connect_along(term, [nets[f"{ax}_{n}"] for n in ("1B", "1A", "2A", "2B")])
         for k, name in enumerate(("1B", "1A", "2A", "2B")):
@@ -1149,7 +1362,7 @@ def create_mise_en_station_pcb(output_dir):
 
     # ---------------------------------------------------------------- alimentation 12 V
     # Broche centrale (1) en (14,04 ; 66), fourreau (2) côté ouverture, au bord de la carte
-    jack = _fp_pad_at(board, LIB_JLC_MES, "DC-IN-TH_XDJK-0051-025", "J_12V", "12V Jack", 1, (14.04, 66.0),
+    jack = _fp_pad_at(board, LIB_JLC, "DC-IN-TH_XDJK-0051-025", "J_12V", "12V Jack", 1, (14.04, 66.0),
                       ref_xy=(7.0, 58.6), lcsc=MES_LCSC["JACK"])
     connect_pad(jack, 1, nets["JACK_IN"])
     connect_pad(jack, 2, nets["GND"])
