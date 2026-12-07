@@ -26,6 +26,7 @@ Version Haute Puissance 36V avec :
 import os
 import shutil
 import json
+import math
 import pcbnew
 
 LIB_TEENSY = "/home/jean-baptiste/kicad_libs/Teensy.pretty"
@@ -60,23 +61,44 @@ POWER_NET_PATTERNS = ["+36V", "GND", "+5V", "SW_NODE", "JACK_IN", "PWR_IN", "VIN
 # Pont fermé : SDI -> MOSI, SCK -> SCK, CSN -> CS de l'axe, SDO -> MISO, CLK -> GND.
 SPI_SOCKET_SIGS = ("SDI", "SCK", "CSN", "SDO", "CLK")
 SPI_JUMPER_DX = 3.5   # centre du pont par rapport à la rangée gauche du support (courtyards disjoints)
+RAQUETTE_CORNER_NOTCH = 3.5   # rayon des échancrures des coins de la raquette (piliers Ø 6 du boîtier)
 
-def add_outline_and_holes(board, width_mm, height_mm):
-    coords = [
-        (0, 0),
-        (width_mm, 0),
-        (width_mm, height_mm),
-        (0, height_mm),
-        (0, 0)
-    ]
-    for i in range(len(coords) - 1):
+def add_outline(board, width_mm, height_mm, corner_notch=0.0):
+    """Contour rectangulaire. corner_notch > 0 : échancrure en quart de cercle de ce rayon, centrée sur
+    chaque coin, pour laisser passer les piliers de vis d'angle du boîtier (raquette)."""
+    def seg(a, b):
         line = pcbnew.PCB_SHAPE(board)
         line.SetShape(pcbnew.SHAPE_T_SEGMENT)
-        line.SetStart(pcbnew.VECTOR2I(pcbnew.FromMM(coords[i][0]), pcbnew.FromMM(coords[i][1])))
-        line.SetEnd(pcbnew.VECTOR2I(pcbnew.FromMM(coords[i+1][0]), pcbnew.FromMM(coords[i+1][1])))
+        line.SetStart(pcbnew.VECTOR2I(pcbnew.FromMM(a[0]), pcbnew.FromMM(a[1])))
+        line.SetEnd(pcbnew.VECTOR2I(pcbnew.FromMM(b[0]), pcbnew.FromMM(b[1])))
         line.SetLayer(pcbnew.Edge_Cuts)
         line.SetWidth(pcbnew.FromMM(0.15))
         board.Add(line)
+
+    def arc(a, m, b):
+        shape = pcbnew.PCB_SHAPE(board)
+        shape.SetShape(pcbnew.SHAPE_T_ARC)
+        shape.SetArcGeometry(*(pcbnew.VECTOR2I(pcbnew.FromMM(p[0]), pcbnew.FromMM(p[1])) for p in (a, m, b)))
+        shape.SetLayer(pcbnew.Edge_Cuts)
+        shape.SetWidth(pcbnew.FromMM(0.15))
+        board.Add(shape)
+
+    W, H, r = width_mm, height_mm, corner_notch
+    if r <= 0:
+        pts = [(0, 0), (W, 0), (W, H), (0, H), (0, 0)]
+        for i in range(len(pts) - 1):
+            seg(pts[i], pts[i + 1])
+        return
+    k = r * math.sqrt(0.5)
+    # sens : haut, coin (W,0), droite, coin (W,H), bas, coin (0,H), gauche, coin (0,0)
+    seg((r, 0), (W - r, 0));     arc((W - r, 0), (W - k, k), (W, r))
+    seg((W, r), (W, H - r));     arc((W, H - r), (W - k, H - k), (W - r, H))
+    seg((W - r, H), (r, H));     arc((r, H), (k, H - k), (0, H - r))
+    seg((0, H - r), (0, r));     arc((0, r), (k, k), (r, 0))
+
+
+def add_outline_and_holes(board, width_mm, height_mm, corner_notch=0.0):
+    add_outline(board, width_mm, height_mm, corner_notch)
 
     hole_positions = [
         (5, 5),
@@ -771,7 +793,9 @@ def create_raquette_pcb(output_dir):
         nets[name] = net
 
     W, H = 105, 150
-    add_outline_and_holes(board, W, H)
+    # Coins échancrés (R 3,5) : les piliers des vis de la face avant (Ø 6, centrés sur les coins de la
+    # carte) passent à côté, la carte descend dans le boîtier (boitier_raquette.scad).
+    add_outline_and_holes(board, W, H, corner_notch=RAQUETTE_CORNER_NOTCH)
 
     add_label(board, "GOTO-ANDRIVET : TELECOMMANDE RAQUETTE", W / 2, 4.6, size_mm=1.3)
     add_label(board, "Afficheur LCD 2004 / 1602 I2C & Teensy 4.1", W / 2, 7.4)

@@ -1,6 +1,6 @@
 // ============================================================================
 // BOITIER PARAMÉTRIQUE POUR MONTURE GOTO-ANDRIVET - CARTE DRIVERS EXTERNES
-// Conçu pour impression 3D (PLA / PETG / ABS)
+// Conçu pour impression 3D (PLA / PETG / ABS) ou usinage dans l'aluminium (materiau = "alu")
 // ============================================================================
 
 $fn = 40;
@@ -16,6 +16,12 @@ clearance = 1.5;    // Jeu autour du PCB
 standoff_h = 5.0;   // Hauteur des entretoises sous le PCB
 box_h = 35.0;       // Hauteur totale du boîtier (pas de modules drivers : 35mm dégagent le TO-220 LM2596)
 lid_thick = 2.5;    // Épaisseur du couvercle
+
+// Matériau : "pla" (impression 3D, vis M3 qui taraudent le plastique : trous de 2,8)
+// ou "alu" (usinage : trous de 2,5 taraudés M3 à l'usine). openscad -D 'materiau="alu"' ...
+materiau = "pla";
+vis_d = materiau == "alu" ? 2.5 : 2.8;   // trous des vis M3 de la carte et du couvercle
+pilier_d = 6.0;                          // piliers d'angle des vis du couvercle
 
 // Chambre de câblage : espace libre entre la carte et les parois à presse-étoupes, pour que les fils
 // d'un câble s'écartent jusqu'aux vis des borniers (leurs entrées font face à la paroi).
@@ -121,7 +127,7 @@ module boitier_base() {
     ];
         for (c = corners) {
             translate([c[0], c[1], box_h - 12])
-                cylinder(d=2.8, h=15); // Trou pour vis M3 taraudée
+                cylinder(d=vis_d, h=15); // Trou pour vis M3 taraudée
         }
     }
 
@@ -131,7 +137,7 @@ module boitier_base() {
             difference() {
                 cylinder(d=7.0, h=standoff_h + 0.2);
                 translate([0, 0, -0.1])
-                    cylinder(d=2.8, h=standoff_h + 1); // Trou vis PCB M3
+                    cylinder(d=vis_d, h=standoff_h + 1); // Trou vis PCB M3
             }
         }
     }
@@ -146,9 +152,9 @@ module boitier_base() {
     for (c = corners) {
         translate([c[0], c[1], wall - 0.2]) {
             difference() {
-                cylinder(d=6.0, h=box_h - wall + 0.2);
+                cylinder(d=pilier_d, h=box_h - wall + 0.2);
                 translate([0, 0, box_h - wall - 12])
-                    cylinder(d=2.8, h=13);
+                    cylinder(d=vis_d, h=13);
             }
         }
     }
@@ -172,12 +178,15 @@ module boitier_couvercle() {
                 translate([3, outer_h - 3, 0]) cylinder(r=3, h=lid_thick);
                 translate([outer_w - 3, outer_h - 3, 0]) cylinder(r=3, h=lid_thick);
             }
-            // Rebord d'emboîtement intérieur
+            // Rebord d'emboîtement intérieur, entaillé autour des 4 piliers d'angle de la base
+            // (sinon il bute dessus et le couvercle ne ferme pas : 4 x 2 x 6,8 mm3 de chevauchement)
             translate([wall + 0.3, wall + 0.3, lid_thick])
                 difference() {
                     cube([inner_w - 0.6, inner_h - 0.6, 2.5]);
                     translate([2, 2, -0.5])
                         cube([inner_w - 4.6, inner_h - 4.6, 4]);
+                    for (c = [[1.2, 1.2], [inner_w - 1.8, 1.2], [1.2, inner_h - 1.8], [inner_w - 1.8, inner_h - 1.8]])
+                        translate([c[0], c[1], -0.5]) cylinder(d=pilier_d + 1.0, h=4);
                 }
         }
 

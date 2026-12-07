@@ -1,6 +1,6 @@
 // ============================================================================
 // BOITIER ERGONOMIQUE POUR TÉLÉCOMMANDE RAQUETTE GOTO-ANDRIVET
-// Conçu pour impression 3D (PLA / PETG / ABS)
+// Conçu pour impression 3D (PLA / PETG / ABS) ou usinage dans l'aluminium (materiau = "alu")
 // ============================================================================
 
 $fn = 40;
@@ -14,6 +14,14 @@ wall = 2.5;
 clearance = 1.5;
 standoff_h = 5.0;
 top_h = 3.5;        // Hauteur face avant (plaque 2,5 mm + rebord 1 mm)
+
+// Matériau : "pla" (impression 3D, vis M3 qui taraudent le plastique : trous de 2,8)
+// ou "alu" (usinage : trous de 2,5 taraudés M3 à l'usine). openscad -D 'materiau="alu"' ...
+materiau = "pla";
+vis_d = materiau == "alu" ? 2.5 : 2.8;   // trous des vis M3 de la carte et de la face avant
+// Les 4 piliers d'angle (Ø 6) sont centrés sur les coins de la carte : la carte a des coins
+// échancrés en quart de cercle de 3,5 mm (RAQUETTE_CORNER_NOTCH dans build_kicad_pcbs.py) pour
+// descendre à côté d'eux. Sans échancrure, la carte ne peut pas entrer dans le boîtier.
 
 // Écran LCD 2004 I2C (Freenove ou équivalent, 98 x 60 mm, trous M3 à 93 x 55 mm) fixé sur 4 entretoises
 // M3 posées sur la carte. Son adaptateur I2C, au dos, descend d'environ 10 à 12 mm sous le circuit
@@ -74,7 +82,7 @@ module raquette_base() {
     ];
         for (c = corners) {
             translate([c[0], c[1], base_h - 10])
-                cylinder(d=2.8, h=12);
+                cylinder(d=vis_d, h=12);
         }
     }
 
@@ -89,7 +97,7 @@ module raquette_base() {
         translate([wall + p[0], wall + p[1], wall]) {
             difference() {
                 cylinder(d=7.0, h=standoff_h);
-                cylinder(d=2.8, h=standoff_h + 1);
+                cylinder(d=vis_d, h=standoff_h + 1);
             }
         }
     }
@@ -106,14 +114,14 @@ module raquette_base() {
             difference() {
                 cylinder(d=6.0, h=base_h - wall);
                 translate([0, 0, base_h - wall - 10])
-                    cylinder(d=2.8, h=11);
+                    cylinder(d=vis_d, h=11);
             }
         }
     }
         }
-        // Dégagement garanti des coins pour insertion du PCB
-        translate([wall + clearance - 0.5, wall + clearance - 0.5, wall + standoff_h])
-            cube([pcb_w + 1.0, pcb_h + 1.0, 3.0]);
+        // (Plus d'entaille des piliers à hauteur de carte : les coins de la carte sont échancrés.
+        //  L'entaille ne servait qu'à la carte posée, pas à sa descente, et serait une contre-dépouille
+        //  impossible à fraiser par le dessus en aluminium.)
     }
 }
 
