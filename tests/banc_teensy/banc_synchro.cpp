@@ -92,6 +92,14 @@ int main() {
       VERIF(fabs(champ(b2, 4) + 30 * sg) < 3 && fabs(champ(b2, 3)) < 3, "  axe trop a l'%s de 30' : est = %.1f'", sg > 0 ? "ouest" : "est", champ(b2, 4));
     }
   }
+  // AltAlt : l'axe 1 vise le point nord de l'horizon, aux deux latitudes.
+  for (double lat : {45.0, -30.0}) {
+    d = z; d.pb = 0.5; std::string b1 = bilan(3, lat, d);
+    d = z; d.pa = 0.5; std::string b2 = bilan(3, lat, d);
+    printf("  lat %+.0f alt-alt : pb=+0,5 -> %s | pa=+0,5 -> %s\n", lat, b1.c_str(), b2.c_str());
+    VERIF(fabs(champ(b1, 3) - 30) < 3 && fabs(champ(b1, 4)) < 3, "  bout nord de l'axe trop haut de 30' : haut = %.1f'", champ(b1, 3));
+    VERIF(fabs(champ(b2, 4) + 30) < 3 && fabs(champ(b2, 3)) < 3, "  bout nord de l'axe trop a l'ouest de 30' : est = %.1f'", champ(b2, 4));
+  }
   d = z; d.pb = 0.5; std::string b3 = bilan(0, 45.0, d);
   d = z; d.pa = 0.5; std::string b4 = bilan(0, 45.0, d);
   printf("  alt-az : pb=+0,5 -> %s | pa=+0,5 -> %s\n", b3.c_str(), b4.c_str());

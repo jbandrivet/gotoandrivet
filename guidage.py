@@ -5,7 +5,8 @@ la liaison USB, sans câble ST-4), courbe des erreurs et dithering entre les pos
 
 Les impulsions :Mg ne sont acceptées par le firmware que pendant le suivi. En AltAz elles agissent sur
 l'azimut et la hauteur, dont l'orientation sur le ciel tourne : la calibration n'y reste valable que peu
-de temps. Le guidage est fait pour les montures équatoriales.
+de temps. Même chose en AltAlt (axes horizontal nord-sud et perpendiculaire). Le guidage est fait pour
+les montures équatoriales.
 """
 import math
 import random
@@ -388,6 +389,7 @@ TEXTS = {
         "guiding": "Guidage en cours.", "need_cam": "Connectez d'abord la caméra de guidage.",
         "need_cal": "Calibrez d'abord.", "need_track": "Le suivi de la monture doit être en marche (:Mg n'agit que pendant le suivi).",
         "altaz": "Monture AltAz : les impulsions agissent sur l'azimut et la hauteur, dont l'orientation tourne ; recalibrez souvent.",
+        "altalt": "Monture AltAlt : les impulsions agissent sur ses deux axes, dont l'orientation tourne ; recalibrez souvent.",
         "pier": "Le côté du pilier a changé depuis la calibration : recalibrez.",
         "need_mount": "La monture n'est pas connectée : c'est elle qui reçoit les corrections.",
         "error": "Erreur : {e}", "stopped": "Arrêté.", "paused": "Guidage arrêté pour le GoTo.",
@@ -418,6 +420,7 @@ TEXTS = {
         "guiding": "Guiding.", "need_cam": "Connect the guide camera first.",
         "need_cal": "Calibrate first.", "need_track": "Mount tracking must be on (:Mg only works while tracking).",
         "altaz": "AltAz mount: pulses move azimuth and altitude, whose orientation rotates; recalibrate often.",
+        "altalt": "AltAlt mount: pulses move its two axes, whose orientation rotates; recalibrate often.",
         "pier": "The pier side changed since calibration: recalibrate.",
         "need_mount": "The mount is not connected: it receives the corrections.",
         "error": "Error: {e}", "stopped": "Stopped.", "paused": "Guiding stopped for the GoTo.",
@@ -446,6 +449,8 @@ class GuideWindow(tk.Toplevel):
         self._refresh_cameras(); self._update_scale(); self._show_cal()
         if self.cfg.get("mount_type", "AltAz") == "AltAz":
             self._status(self.t["altaz"])
+        elif self.cfg.get("mount_type", "AltAz") == "AltAlt":
+            self._status(self.t["altalt"])
 
     # ── Construction ──────────────────────────────────────────
     def _frame(self, parent, title):

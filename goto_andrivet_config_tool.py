@@ -142,6 +142,10 @@ TRANSLATIONS = {
         "park_az": "Azimuth (deg):",
         "park_dec": "DEC (deg):",
         "park_ra": "RA/HA (deg):",
+        "park_ax2": "Axis 2 (deg):",
+        "park_ax1": "Axis 1 (deg):",
+        "gear_ratio_ax1": "Axis 1 Gear Ratio:",
+        "gear_ratio_ax2": "Axis 2 Ratio:",
         "gps_coords": "GPS Coordinates:",
         "auto_detect": "Auto Detect (Internet)",
         "goto_speed": "GoTo Speed (°/s):",
@@ -214,6 +218,10 @@ TRANSLATIONS = {
         "park_az": "Azimut (deg) :",
         "park_dec": "DEC (deg) :",
         "park_ra": "RA/HA (deg) :",
+        "park_ax2": "Axe 2 (deg) :",
+        "park_ax1": "Axe 1 (deg) :",
+        "gear_ratio_ax1": "Rapport axe 1 :",
+        "gear_ratio_ax2": "Rapport axe 2 :",
         "gps_coords": "Coordonnées GPS :",
         "auto_detect": "Détection Auto (Internet)",
         "goto_speed": "Vitesse GoTo (°/s) :",
@@ -539,7 +547,7 @@ class ConfigToolApp(tk.Tk):
         self.lbl_mount_type = tk.Label(row_type, text="Mount Type:", width=20, anchor="w", bg="#c0c0c0", fg="black", font=f_label)
         self.lbl_mount_type.pack(side="left")
         self.mount_type_var = tk.StringVar(value=self.settings["mount_type"])
-        self.mount_type_menu = tk.OptionMenu(row_type, self.mount_type_var, "AltAz", "ForkEq", "GermanEq", command=self.on_mount_type_changed)
+        self.mount_type_menu = tk.OptionMenu(row_type, self.mount_type_var, "AltAz", "ForkEq", "GermanEq", "AltAlt", command=self.on_mount_type_changed)
         self.mount_type_menu.config(bg="#c0c0c0", fg="black", font=f_label, relief="raised", bd=2, activebackground="#d9d9d9", highlightthickness=0)
         self.mount_type_menu["menu"].config(bg="#c0c0c0", fg="black", font=f_label)
         self.mount_type_menu.pack(side="left", padx=5)
@@ -715,7 +723,7 @@ class ConfigToolApp(tk.Tk):
         row_extra.pack(fill="x", pady=6)
         
         self.derot_mega_var = tk.BooleanVar(value=self.settings.get("derot_mega_en", False))
-        self.chk_derot_mega = tk.Checkbutton(row_extra, text="Dérotateur (Mega) [AltAz uniquement]", variable=self.derot_mega_var, bg="#c0c0c0", fg="black", font=f_label, selectcolor="white")
+        self.chk_derot_mega = tk.Checkbutton(row_extra, text="Dérotateur (Mega) [AltAz/AltAlt]", variable=self.derot_mega_var, bg="#c0c0c0", fg="black", font=f_label, selectcolor="white")
         self.chk_derot_mega.pack(side="left")
         
         self.derot_zwo_var = tk.BooleanVar(value=self.settings.get("derot_zwo_en", False))
@@ -946,20 +954,31 @@ class ConfigToolApp(tk.Tk):
         author_lbl = tk.Label(main_container, text="Créé par Andrivet Jean-Baptiste", font=("Helvetica", 8, "italic"), bg="#e0e0e0", fg="#555555")
         author_lbl.pack(side="bottom", anchor="se", pady=(5, 0), padx=5)
 
-    def on_mount_type_changed(self, new_type):
-        t = TRANSLATIONS[self.lang_var.get()]
-        if new_type == "AltAz":
+    def _axis_labels(self, t, mtype):
+        """Libelles du parking et des rapports selon le type de monture. AltAlt : axe 1 horizontal
+        nord-sud (+ vers l'ouest), axe 2 perpendiculaire (+ vers le nord), 0/0 = zenith."""
+        if mtype == "AltAz":
             self.lbl_park_alt.config(text=t["park_alt"])
             self.lbl_park_az.config(text=t["park_az"])
+        elif mtype == "AltAlt":
+            self.lbl_park_alt.config(text=t["park_ax2"])
+            self.lbl_park_az.config(text=t["park_ax1"])
         else:
             self.lbl_park_alt.config(text=t["park_dec"])
             self.lbl_park_az.config(text=t["park_ra"])
+        alt_alt = (mtype == "AltAlt")
+        self.lbl_gear_az.config(text=t["gear_ratio_ax1" if alt_alt else "gear_ratio_az"])
+        self.lbl_gear_alt.config(text=t["gear_ratio_ax2" if alt_alt else "gear_ratio_alt"])
+
+    def on_mount_type_changed(self, new_type):
+        t = TRANSLATIONS[self.lang_var.get()]
+        self._axis_labels(t, new_type)
         
         # Position de parking par defaut de chaque type (comme le firmware) :
         # AltAz horizon nord, fourche tube au pole (AH 0), allemande contrepoids
-        # en bas (axe horaire a 90 deg). Elle ne suit le nouveau type que si
-        # elle etait restee au defaut d'un type.
-        defaults = {"AltAz": (0.0, 0.0), "ForkEq": (90.0, 0.0), "GermanEq": (90.0, 90.0)}
+        # en bas (axe horaire a 90 deg), AltAlt zenith (les deux axes a 0). Elle ne
+        # suit le nouveau type que si elle etait restee au defaut d'un type.
+        defaults = {"AltAz": (0.0, 0.0), "ForkEq": (90.0, 0.0), "GermanEq": (90.0, 90.0), "AltAlt": (0.0, 0.0)}
         try:
             current = (float(self.park_alt_entry.get()), float(self.park_az_entry.get()))
             if new_type in defaults and current in defaults.values():
@@ -1038,21 +1057,14 @@ class ConfigToolApp(tk.Tk):
         self.lbl_mount_type.config(text=t["mount_type"])
         self.lbl_motor_steps.config(text=t["motor_steps"])
         self.lbl_microstepping.config(text=t["microstepping"])
-        self.lbl_gear_az.config(text=t["gear_ratio_az"])
-        self.lbl_gear_alt.config(text=t["gear_ratio_alt"])
+
         self.lbl_worm.config(text=t["worm_teeth"])
         self.lbl_worm_note.config(text=t["worm_teeth_note"])
         self.lbl_latitude.config(text=t["latitude"])
         self.lbl_longitude.config(text=t["longitude"])
         self.lbl_park.config(text=t["park_pos"])
         
-        mtype = self.mount_type_var.get()
-        if mtype == "AltAz":
-            self.lbl_park_alt.config(text=t["park_alt"])
-            self.lbl_park_az.config(text=t["park_az"])
-        else:
-            self.lbl_park_alt.config(text=t["park_dec"])
-            self.lbl_park_az.config(text=t["park_ra"])
+        self._axis_labels(t, self.mount_type_var.get())
             
         self.lbl_gps.config(text=t["gps_coords"])
         self.gps_btn.config(text=t["auto_detect"])
@@ -1238,7 +1250,7 @@ class ConfigToolApp(tk.Tk):
             bname = "Teensy" if self.board_var.get() == "Teensy 4.1" else "Mega"
             self.chk_focus_mega.config(text=f"Focuseur ({bname})")
             if hasattr(self, 'chk_derot_mega'):
-                self.chk_derot_mega.config(text=f"Dérotateur ({bname}) [AltAz uniquement]")
+                self.chk_derot_mega.config(text=f"Dérotateur ({bname}) [AltAz/AltAlt]")
         try:
             az_ratio = float(self.gear_az_entry.get())
             motor_steps = int(self.steps_entry.get())
@@ -1867,7 +1879,7 @@ print(json.dumps(res))
                         if tmc_cfg["ms_focus"].isdigit():
                             self.tmc_ms_focus_var.set(tmc_cfg["ms_focus"])
 
-                    if gm_raw in ("AltAz", "ForkEq", "GermanEq"):
+                    if gm_raw in ("AltAz", "ForkEq", "GermanEq", "AltAlt"):
                         self.mount_type_var.set(gm_raw)
                         self.on_mount_type_changed(gm_raw)
                     self.rev_az_var.set(rev_az_raw == '1')
@@ -2598,6 +2610,8 @@ finally:
                 mt_cmd = "BMa"
             elif mt == "ForkEq":
                 mt_cmd = "BMe"
+            elif mt == "AltAlt":
+                mt_cmd = "BMl"
             else:
                 mt_cmd = "BMg"
             self.ser.write(f":{mt_cmd}#".encode('ascii'))

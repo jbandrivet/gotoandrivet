@@ -20,9 +20,9 @@ int main(int argc, char** argv) {
   };
   const int nEt[] = {1, 2, 3, 4, 6, 8, 12, 20};
   printf("%s\n", etiquette);
-  for (int mt = 0; mt <= 2; mt++) {
+  for (int mt = 0; mt <= 3; mt++) {
     for (const Defauts& d : cas) {
-      printf("%-6s %-14s |", mt == 0 ? "altaz" : mt == 1 ? "fourche" : "allem.", d.nom);
+      printf("%-6s %-14s |", mt == 0 ? "altaz" : mt == 1 ? "fourche" : mt == 2 ? "allem." : "altalt", d.nom);
       for (int n : nEt) {
         // Mediane et 90 % de l'erreur, moyennees sur 6 tirages d'etoiles.
         double med = 0, p90 = 0; int essais = getenv("ESSAIS") ? atoi(getenv("ESSAIS")) : 6;

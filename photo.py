@@ -1192,7 +1192,7 @@ class PhotoWindow(tk.Toplevel):
             time.sleep(0.5)
 
     def _pa_start(self, work, need_axis=False, need_board=False):
-        if self.cfg.get("mount_type", "AltAz") == "AltAz":
+        if self.cfg.get("mount_type", "AltAz") in ("AltAz", "AltAlt"):
             messagebox.showwarning(self.t["title"], self.t["pa_need_eq"], parent=self); return
         if not self._checks(mount=False): return
         if need_axis and (self.pa is None or self.pa.axe is None):

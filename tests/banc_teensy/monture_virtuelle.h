@@ -17,6 +17,7 @@ static Defauts D;
 
 static V3 zenithF() {
   if (mountType == 0) return {0, 0, 1};
+  if (mountType == 3) return {1, 0, 0};   // AltAlt : axes (0, 0) = zenith
   return {cos(siteLat * DEG_TO_RAD), 0, sin(siteLat * DEG_TO_RAD)};
 }
 
@@ -74,7 +75,7 @@ static double nrand(double s) { return std::normal_distribution<double>(0.0, s)(
 static void tirage(double hmin, long* ra, long* dec) {
   for (;;) {
     double h = urand(0, 360), d = urand(-60, 89);
-    if (mountType != 0 && fabs(d) > 84.0) continue;        // synchro refusee pres du pole
+    if ((mountType == 1 || mountType == 2) && fabs(d) > 84.0) continue;   // synchro refusee pres du pole
     double lr = siteLat * DEG_TO_RAD, hr = h * DEG_TO_RAD, dr = d * DEG_TO_RAD;
     double alt = asin(sin(dr) * sin(lr) + cos(dr) * cos(lr) * cos(hr)) * RAD_TO_DEG;
     if (alt < hmin) continue;

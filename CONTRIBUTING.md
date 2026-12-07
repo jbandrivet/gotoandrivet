@@ -11,7 +11,7 @@ Le site GitHub est en anglais : les noms des boutons sont donc donnés tels qu'i
 Ouvrez un signalement dans l'onglet **Issues** du dépôt, puis **New issue**. Pour qu'on puisse reproduire le problème, indiquez :
 
 - la carte de la monture : Arduino Mega 2560 ou Teensy 4.1 ;
-- le type de monture : AltAz, ForkEq (fourche équatoriale) ou GermanEq (équatoriale allemande) ;
+- le type de monture : AltAz, ForkEq (fourche équatoriale), GermanEq (équatoriale allemande) ou AltAlt (axe 1 horizontal nord-sud) ;
 - la date de votre dernière mise à jour, et si le firmware a été reflashé depuis ;
 - votre système (par exemple Ubuntu 24.04) ;
 - ce que vous avez fait, ce qui devait se passer et ce qui s'est passé ;

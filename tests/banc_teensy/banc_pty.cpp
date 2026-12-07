@@ -20,7 +20,7 @@ static uint64_t wallUs() {
 }
 
 int main(int argc, char** argv) {
-  if (argc < 2) { fprintf(stderr, "usage : %s <lien> [type 0|1|2]\n", argv[0]); return 2; }
+  if (argc < 2) { fprintf(stderr, "usage : %s <lien> [type 0|1|2|3]\n", argv[0]); return 2; }
   int mt = argc > 2 ? atoi(argv[2]) : 2;
   int m = posix_openpt(O_RDWR | O_NOCTTY);
   if (m < 0 || grantpt(m) || unlockpt(m)) { perror("pty"); return 1; }

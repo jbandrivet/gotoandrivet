@@ -90,8 +90,12 @@ static void bancSetup(int mount, double lat, double lonEast) {
 #ifdef BANC_MEGA
   // Timer1 du Mega : 16 MHz / 8 / (OCR1A + 1) = 10 kHz.
   g_clk.isr = banc_isr_TIMER1_COMPA_vect; g_clk.period = 100; g_clk.next = g_clk.us + 100;
+  // Niveau DIR reel des ports au demarrage (0) : un premier dirWrite au niveau 0 ne
+  // change pas le port et n'appelle pas le crochet ; le compteur, parti de 1, comptait
+  // alors ce premier trajet a l'envers.
+  g_phys.lvlAz = (PORTE >> 5) & 1; g_phys.lvlAlt = (PORTH >> 3) & 1;
 #endif
-  cmd(mount == 0 ? ":BMa#" : mount == 1 ? ":BMe#" : ":BMg#");
+  cmd(mount == 0 ? ":BMa#" : mount == 1 ? ":BMe#" : mount == 3 ? ":BMl#" : ":BMg#");
   cmd(":St" + fmtLat(lat) + "#");
   char b[32];
   double w = -lonEast; double a = fabs(w); int d = (int)a; int m = (int)((a - d) * 60 + 0.5);

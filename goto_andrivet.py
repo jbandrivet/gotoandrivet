@@ -299,6 +299,23 @@ class Astro:
                           math.sin(lat)*math.cos(dec) - math.cos(lat)*math.sin(dec)*math.cos(ha))*RAD
 
     @staticmethod
+    def field_angle_altalt(ra_h, dec_d, lst_h, lat_d):
+        """Monture alt-alt (axe 1 horizontal nord-sud) : angle, vu de l'étoile, entre le pôle céleste et
+        le point nord de l'horizon, vers lequel le champ reste calé. Même construction que l'angle
+        parallactique (pôle et zénith), donc même convention de signe."""
+        ha = ((lst_h - ra_h)*15)*DEG; dec = dec_d*DEG; lat = lat_d*DEG
+        s = (math.sin(dec)*math.cos(lat) - math.cos(dec)*math.cos(ha)*math.sin(lat),
+             -math.cos(dec)*math.sin(ha),
+             math.sin(dec)*math.sin(lat) + math.cos(dec)*math.cos(ha)*math.cos(lat))   # nord, est, haut
+        def tang(v):
+            k = v[0]*s[0] + v[1]*s[1] + v[2]*s[2]
+            return (v[0]-k*s[0], v[1]-k*s[1], v[2]-k*s[2])
+        p = tang((math.cos(lat), 0.0, math.sin(lat)))      # vers le pôle céleste
+        m = tang((1.0, 0.0, 0.0))                           # vers le point nord de l'horizon
+        cx = (p[1]*m[2]-p[2]*m[1], p[2]*m[0]-p[0]*m[2], p[0]*m[1]-p[1]*m[0])
+        return math.atan2(cx[0]*s[0] + cx[1]*s[1] + cx[2]*s[2], p[0]*m[0] + p[1]*m[1] + p[2]*m[2])*RAD
+
+    @staticmethod
     def fmt_ra(ra_h):
         h = int(ra_h); rm = (ra_h-h)*60; m = int(rm); s = int((rm-m)*60)
         return f"{h:02d}h{m:02d}m{s:02d}s"
@@ -418,7 +435,7 @@ class Mount:
     def read_mechanics(self):
         """Recopie dans les réglages la mécanique enregistrée dans la monture."""
         gm = self._cmd(":GM")
-        if gm not in ("AltAz", "ForkEq", "GermanEq"):
+        if gm not in ("AltAz", "ForkEq", "GermanEq", "AltAlt"):
             return   # firmware autre que GotoAndrivet : :GGa/:GSp n'y ont pas ce sens
         self.cfg.set("mount_type", gm)
         for cmd, key, conv in ((":GGa", "gear_ratio_az", float), (":GGe", "gear_ratio_alt", float),
@@ -883,7 +900,11 @@ class Mount:
         return "Connecté"
 
     def parallactic_angle(self):
+        """Angle de rotation du champ : parallactique en AltAz, par rapport au point nord de
+        l'horizon (pôle de la monture) en AltAlt."""
         lat=self.cfg.get("latitude",45.764)
+        if self.cfg.get("mount_type", "AltAz") == "AltAlt":
+            return Astro.field_angle_altalt(self.state.ra_h,self.state.dec_d,self.state.lst_h,lat)
         return Astro.parallactic_angle(
             self.state.ra_h,self.state.dec_d,self.state.lst_h,lat)
 
@@ -893,7 +914,7 @@ class Mount:
 # ════════════════════════════════════════════════════════════════
 class Derotator:
     """Dérotateur de champ. Types : « integre » (axe DEROT de la monture, commandes :XDe/:XDp/:XDa,
-    sans retour de position, en AltAz seulement), « zwo » (ZWO CAA par son SDK), « serie »
+    sans retour de position, en AltAz et AltAlt), « zwo » (ZWO CAA par son SDK), « serie »
     (protocole SETPOS sur un port série) et « sim » (simulation)."""
     KINDS = ("integre", "zwo", "serie", "sim")
 
@@ -912,9 +933,9 @@ class Derotator:
     def set_offset(self, o): self.offset=o; self._force=True
 
     def compensating(self):
-        """La rotation de champ n'existe qu'en AltAz. En équatoriale le champ ne tourne pas : le dérotateur
-        n'est plus qu'un rotateur de cadrage, commandé à la main ou par le module photo."""
-        return self.enabled and self.cfg.get("mount_type", "AltAz") == "AltAz"
+        """La rotation de champ n'existe qu'en AltAz et en AltAlt. En équatoriale le champ ne tourne pas : le
+        dérotateur n'est plus qu'un rotateur de cadrage, commandé à la main ou par le module photo."""
+        return self.enabled and self.cfg.get("mount_type", "AltAz") in ("AltAz", "AltAlt")
 
     def _mount_ok(self):
         return self._mount is not None and self._mount.state.connected
@@ -928,7 +949,7 @@ class Derotator:
                 return False, "need_mount"
             ppd = float(self.cfg.get("derot_ppd", 100.0))
             self._mount._cmd(f":XDp{ppd:.4f}", reply=False)     # pas par degré de l'axe DEROT
-            self._mount._cmd(":XDe1", reply=False)               # axe actif : il suit :XDa (compensation en AltAz seulement)
+            self._mount._cmd(":XDe1", reply=False)               # axe actif : il suit :XDa (compensation en AltAz et AltAlt)
         elif kind == "zwo":
             try:
                 import zwocaa
@@ -1858,6 +1879,7 @@ PRECISION_TXT = {
         "model_rms": "Erreur restante : {e}′",
         "model_rms_na": "Erreur restante : il faut plus d'étoiles pour la mesurer",
         "polar": "Axe polaire : {h}′ trop {hd}, {e}′ trop à l'{ed}",
+        "axis_n": "Bout nord de l'axe horizontal : {h}′ trop {hd}, {e}′ trop à l'{ed}",
         "high": "haut", "low": "bas", "east": "est", "west": "ouest",
         "tilt": "Axe vertical penché de {a}′ vers le {d}",
         "dirs": ["nord", "nord-est", "est", "sud-est", "sud", "sud-ouest", "ouest", "nord-ouest"],
@@ -1883,6 +1905,7 @@ PRECISION_TXT = {
                        "L'enregistrement dure un tour de vis : ne pas faire de GoTo pendant ce temps.\n\nCommencer ?",
         "pec_clear_ask": "Effacer la courbe PEC enregistrée ?",
         "pec_altaz": "Pas de PEC en alt-az : les deux axes suivent le ciel.",
+        "pec_altalt": "Pas de PEC en alt-alt : les deux axes suivent le ciel.",
         "pec_noteeth": "Nombre de dents de la roue AD non réglé : à indiquer dans le configurateur (onglet Mécanique).",
         "pec_teeth": "Roue de {n} dents",
         "pec_playing": "Lecture en cours",
@@ -1914,6 +1937,7 @@ PRECISION_TXT = {
         "model_rms": "Remaining error: {e}′",
         "model_rms_na": "Remaining error: more stars are needed to measure it",
         "polar": "Polar axis: {h}′ too {hd}, {e}′ too far {ed}",
+        "axis_n": "North end of the horizontal axis: {h}′ too {hd}, {e}′ too far {ed}",
         "high": "high", "low": "low", "east": "east", "west": "west",
         "tilt": "Vertical axis tilted {a}′ towards {d}",
         "dirs": ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"],
@@ -1939,6 +1963,7 @@ PRECISION_TXT = {
                        "Recording lasts one worm turn: no GoTo during that time.\n\nStart?",
         "pec_clear_ask": "Clear the recorded PEC curve?",
         "pec_altaz": "No PEC in alt-az: both axes follow the sky.",
+        "pec_altalt": "No PEC in alt-alt: both axes follow the sky.",
         "pec_noteeth": "Number of teeth of the RA wheel not set: enter it in the configurator (Mechanics tab).",
         "pec_teeth": "{n}-tooth wheel",
         "pec_playing": "Playing",
@@ -2085,7 +2110,7 @@ TRANSLATIONS = {
         
         # Derotator Compensation Frame
         "derot_comp_frame": "Field rotation compensation",
-        "derot_comp_desc": "Compensates for field rotation\nin Alt-Az mount (imaging).",
+        "derot_comp_desc": "Compensates for field rotation\nin Alt-Az or Alt-Alt mount (imaging).",
         "derot_comp_enable": "✓  Enable compensation",
         
         # Derotator Manual Control Frame
@@ -2307,7 +2332,7 @@ TRANSLATIONS = {
         
         # Derotator Compensation Frame
         "derot_comp_frame": "Compensation rotation de champ",
-        "derot_comp_desc": "Compense la rotation du champ\nen montage Alt-Az (imagerie).",
+        "derot_comp_desc": "Compense la rotation du champ\nen montage Alt-Az ou Alt-Alt (imagerie).",
         "derot_comp_enable": "✓  Activer compensation",
         
         # Derotator Manual Control Frame
@@ -3019,7 +3044,7 @@ class App(tk.Tk):
         dk = self._cur_kind("derot")
         self._ent_derot_ppd.configure(state="normal" if dk == "integre" and not self.derot.connected else "disabled")
         self._ent_derot_port.configure(state="normal" if dk == "serie" and not self.derot.connected else "disabled")
-        eq = self.cfg.get("mount_type", "AltAz") != "AltAz"
+        eq = self.cfg.get("mount_type", "AltAz") not in ("AltAz", "AltAlt")   # le champ ne tourne pas
         self._derot_eq = eq
         note = ""
         if dk == "integre":
@@ -3451,7 +3476,7 @@ class App(tk.Tk):
             tk.Label(tm,text=lbl+" :",bg=BG2,fg=DIM,font=FS).grid(row=i,column=0,sticky="w",padx=10,pady=5)
             v=tk.StringVar(value=str(self.cfg.get(k,"")));mms[k]=(v,t)
             if k == "mount_type":
-                cb = ttk.Combobox(tm, textvariable=v, values=["AltAz", "ForkEq", "GermanEq"], state="readonly", font=FL, width=12)
+                cb = ttk.Combobox(tm, textvariable=v, values=["AltAz", "ForkEq", "GermanEq", "AltAlt"], state="readonly", font=FL, width=12)
                 cb.grid(row=i,column=1,padx=10,pady=5,sticky="ew")
             elif k == "microstep":
                 cb = ttk.Combobox(tm, textvariable=v, values=["1", "2", "4", "8", "10", "16", "20", "25", "32", "40", "50", "64", "80", "100", "125", "128", "250", "256"], state="readonly", font=FL, width=12)
@@ -3544,7 +3569,7 @@ class App(tk.Tk):
         if not self.mount.state.connected:
             self._sky.update_mount(0, 0, 0, 0, False, False, lst, connected=False)
             self._sky.refresh()
-        if (self.cfg.get("mount_type", "AltAz") != "AltAz") != self._derot_eq:
+        if (self.cfg.get("mount_type", "AltAz") not in ("AltAz", "AltAlt")) != self._derot_eq:
             self._refresh_devices()           # type de monture lu à la connexion ou changé dans les paramètres
         self._precision_refresh()
         self.after(1000,self._tick)
@@ -3688,7 +3713,7 @@ class App(tk.Tk):
                     lines.append(t["tilt"].format(a=num(m["haut"]), d=t["dirs"][int(((m["est"] + 22.5) % 360) // 45)]))
                 else:
                     h, e = m["haut"], m["est"]
-                    lines.append(t["polar"].format(
+                    lines.append(t["axis_n" if mt == "AltAlt" else "polar"].format(
                         h=num(abs(h)), hd=t["high"] if h > 0 else t["low"],
                         e=num(abs(e)), ed=t["east"] if e > 0 else t["west"]))
             if m["n"] >= 3:
@@ -3696,6 +3721,8 @@ class App(tk.Tk):
             self._rv_model.set("\n".join(lines))
         if mt == "AltAz":
             self._rv_pec.set(t["pec_altaz"])
+        elif mt == "AltAlt":
+            self._rv_pec.set(t["pec_altalt"])
         elif pe is None:
             self._rv_pec.set(t["na"])
         elif pe["teeth"] == 0:
@@ -4069,7 +4096,7 @@ class App(tk.Tk):
 
     def _scope_altaz(self, st):
         """Azimut et hauteur du télescope. En AltAz, :GBE les donne directement. En équatorial
-        (ForkEq, GermanEq), :GBE donne les angles des axes (angle horaire, déclinaison) : on
+        (ForkEq, GermanEq) et en AltAlt, :GBE donne les angles des axes (angle horaire, déclinaison) : on
         repart alors de l'AD/Déc de la monture (coordonnées de la date). Sans cela, le réticule
         partait loin de l'objet pointé et le GoTo semblait ne pas marcher."""
         if self.cfg.get("mount_type", "AltAz") == "AltAz" or st.sim_mode:

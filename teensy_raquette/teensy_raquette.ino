@@ -1369,6 +1369,7 @@ void pollMega(){
     if (gm.startsWith("AltAz")) mountType = 0;
     else if (gm.startsWith("ForkEq")) mountType = 1;
     else if (gm.startsWith("GermanEq")) mountType = 2;
+    else if (gm.startsWith("AltAlt")) mountType = 3;
 }
 
 // ============================================================
@@ -1523,7 +1524,9 @@ void fetchModel() {
             int d = ((int)((v[4] + 22.5f) / 45.0f)) % 8;
             snprintf(precL[1], 21, isEnglish ? "Tilt %.0f' to %s" : "Calage %.0f' vers %s", v[3], isEnglish ? DIRSE[d] : DIRS[d]);
         } else {
-            snprintf(precL[1], 21, isEnglish ? "Pole %s%.0f' %s%.0f'" : "Pole %s%.0f' %s%.0f'",
+            // AltAlt : bout nord de l'axe 1 (haut/bas, est/ouest).
+            const char* lbl = (mountType == 3) ? (isEnglish ? "N axis" : "Axe N") : "Pole";
+            snprintf(precL[1], 21, "%s %s%.0f' %s%.0f'", lbl,
                      v[3] >= 0 ? (isEnglish ? "hi " : "haut ") : (isEnglish ? "lo " : "bas "), fabs(v[3]),
                      v[4] >= 0 ? "E " : (isEnglish ? "W " : "O "), fabs(v[4]));
         }
@@ -1534,8 +1537,9 @@ void fetchModel() {
 void fetchPec() {
     for (int i = 0; i < 3; i++) precL[i][0] = '\0';
     snprintf(precL[2], 21, "%s", isEnglish ? "ENT=play UP=record" : "ENT=lire HAUT=enreg.");
-    if (mountType == 0) {
-        snprintf(precL[0], 21, "%s", isEnglish ? "Alt-az: no PEC" : "Alt-az : pas de PEC");
+    if (mountType == 0 || mountType == 3) {
+        if (mountType == 3) snprintf(precL[0], 21, "%s", isEnglish ? "Alt-alt: no PEC" : "Alt-alt : pas de PEC");
+        else snprintf(precL[0], 21, "%s", isEnglish ? "Alt-az: no PEC" : "Alt-az : pas de PEC");
         precL[2][0] = '\0';
         return;
     }
@@ -1754,6 +1758,7 @@ void printMain(){
         String mType = "AltAz";
         if (mountType == 1) mType = "Fourche";
         if (mountType == 2) mType = "Germ";
+        if (mountType == 3) mType = "AltAlt";
         
         String tState = isEnglish ? "Stop" : "Arret";
         if (m_isTracking) {
@@ -1919,6 +1924,8 @@ void printSlewing(){
         char buf[21];
         if (mountType == 0) {
             snprintf(buf, 21, "dAZ:%5.1f%c dAL:%4.1f%c", az_diff, 0xDF, alt_diff, 0xDF);
+        } else if (mountType == 3) {
+            snprintf(buf, 21, "dA1:%5.1f%c dA2:%4.1f%c", az_diff, 0xDF, alt_diff, 0xDF);
         } else {
             // For equatorial, Az is RA axis and Alt is DEC axis
             snprintf(buf, 21, "dRA:%5.1f%c dDE:%4.1f%c", az_diff, 0xDF, alt_diff, 0xDF);
@@ -1967,6 +1974,21 @@ void printSlewing(){
             if (az_diff > 180.0) az_diff = 360.0 - az_diff;
             double alt_diff = fabs(m_currentAlt - target_alt);
             // target_alt can be up to 270 (if dec=-90), and m_currentAlt up to 270.
+            double phys_max = (az_diff > alt_diff) ? az_diff : alt_diff;
+            if (phys_max > max_dist) max_dist = phys_max;
+        }
+        if (lst >= 0.0 && mountType == 3) {
+            // AltAlt : axes de la cible (axe 1 = a, + ouest ; axe 2 = e, + nord), voir le firmware.
+            double hr = (lst - ra) * 15.0 * DEGRAD, dr = dec * DEGRAD, lr = obs_lat * DEGRAD;
+            double n = sin(dr) * cos(lr) - cos(dr) * cos(hr) * sin(lr);
+            double est = -cos(dr) * sin(hr);
+            double u = sin(dr) * sin(lr) + cos(dr) * cos(hr) * cos(lr);
+            double target_alt = atan2(n, sqrt(est * est + u * u)) * RADEG;
+            double target_az = atan2(-est, u) * RADEG;
+            if (target_az < 0) target_az += 360.0;
+            double az_diff = fabs(m_currentAz - target_az);
+            if (az_diff > 180.0) az_diff = 360.0 - az_diff;
+            double alt_diff = fabs(m_currentAlt - target_alt);
             double phys_max = (az_diff > alt_diff) ? az_diff : alt_diff;
             if (phys_max > max_dist) max_dist = phys_max;
         }
@@ -2046,8 +2068,8 @@ void printSettings() {
         "Buzzer", 
         isEnglish ? "Sync/Align" : "Synchroniser", 
         isEnglish ? "Mount Type" : "Type Monture",
-        (mountType == 0) ? "Ratio AZ" : "Ratio RA",
-        (mountType == 0) ? "Ratio ALT" : "Ratio DEC",
+        (mountType == 0) ? "Ratio AZ" : (mountType == 3) ? (isEnglish ? "Axis 1 Ratio" : "Ratio Axe 1") : "Ratio RA",
+        (mountType == 0) ? "Ratio ALT" : (mountType == 3) ? (isEnglish ? "Axis 2 Ratio" : "Ratio Axe 2") : "Ratio DEC",
         isEnglish ? "Date/Time" : "Date/Heure", 
         isEnglish ? "Location" : "Lieu Obs.", 
         isEnglish ? "Language" : "Langue",
@@ -2145,9 +2167,14 @@ void refreshLcd(){
         case UI_MOUNT: {
             lcdLine(0, "[ TYPE MONTURE ]");
             if(m_online) {
-                lcdLine(1, temp_mountType == 0 ? "> AltAz         " : "  AltAz         ");
-                lcdLine(2, temp_mountType == 1 ? "> ForkEq        " : "  ForkEq        ");
-                lcdLine(3, temp_mountType == 2 ? "> GermanEq      " : "  GermanEq      ");
+                // 4 types pour 3 lignes : la liste defile d'un cran sur AltAlt.
+                static const char* const NOMS[] = {"AltAz", "ForkEq", "GermanEq", "AltAlt"};
+                int first = (temp_mountType >= 3) ? 1 : 0;
+                for (int i = 0; i < 3; i++) {
+                    char l[21];
+                    snprintf(l, 21, "%c %-14s", (first + i == temp_mountType) ? '>' : ' ', NOMS[first + i]);
+                    lcdLine(1 + i, l);
+                }
             } else {
                 lcdLine(1, "  ---           ");
                 lcdLine(2, "  ---           ");
@@ -2638,11 +2665,13 @@ void handleButtons(){
         case UI_MOUNT:
             if(left)  { uiState=UI_SETTINGS; }
             if(up||down) {
-                temp_mountType = (temp_mountType + 1) % 3;
+                if (up) temp_mountType = (temp_mountType + 3) % 4;
+                else    temp_mountType = (temp_mountType + 1) % 4;
             }
             if(enter) {
                 if (temp_mountType == 0) Serial1.print(":BMa#");
                 else if (temp_mountType == 1) Serial1.print(":BMe#");
+                else if (temp_mountType == 3) Serial1.print(":BMl#");
                 else Serial1.print(":BMg#");
                 showMessage(" MONTURE REGLEE   ", "                    ", 1200, UI_SETTINGS);
             }
@@ -2657,7 +2686,7 @@ void handleButtons(){
                 gearRatioAZ = temp_gearRatioAZ;
                 Serial1.print(":BGa"); Serial1.print(gearRatioAZ); Serial1.print("#");
                 saveEEPROM();
-                showMessage((mountType == 0) ? " RATIO AZ REGLE   " : " RATIO RA REGLE   ", "                    ", 1200, UI_SETTINGS);
+                showMessage((mountType == 0) ? " RATIO AZ REGLE   " : (mountType == 3) ? " RATIO AXE 1 REGLE " : " RATIO RA REGLE   ", "                    ", 1200, UI_SETTINGS);
             }
             break;
 
@@ -2670,7 +2699,7 @@ void handleButtons(){
                 gearRatioALT = temp_gearRatioALT;
                 Serial1.print(":BGe"); Serial1.print(gearRatioALT); Serial1.print("#");
                 saveEEPROM();
-                showMessage((mountType == 0) ? " RATIO ALT REGLE  " : " RATIO DEC REGLE  ", "                    ", 1200, UI_SETTINGS);
+                showMessage((mountType == 0) ? " RATIO ALT REGLE  " : (mountType == 3) ? " RATIO AXE 2 REGLE " : " RATIO DEC REGLE  ", "                    ", 1200, UI_SETTINGS);
             }
             break;
 
@@ -2872,7 +2901,7 @@ void handleButtons(){
                 mega_cmd(playing ? ":$QZ-" : ":$QZ+", false);
                 precFetchMs = 0;
             }
-            if(up && mountType != 0) {
+            if(up && (mountType == 1 || mountType == 2)) {
                 mega_cmd(":$QZ/", false);
                 precFetchMs = 0;
                 showMessage(isEnglish ? "RECORD: 1 worm turn" : "ENREG. : 1 tour vis",

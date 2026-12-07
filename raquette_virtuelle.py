@@ -586,6 +586,8 @@ class VirtualTeensyApp(tk.Tk):
                         self.cfg.set("mount_type", "ForkEq")
                     elif "GermanEq" in gm:
                         self.cfg.set("mount_type", "GermanEq")
+                    elif "AltAlt" in gm:
+                        self.cfg.set("mount_type", "AltAlt")
                     self.cfg.save()
 
                 print("PC clock synchronized with Arduino OnStep.")
@@ -902,6 +904,7 @@ class VirtualTeensyApp(tk.Tk):
                 mnt_type = self.cfg.get("mount_type", "AltAz")
                 if mnt_type == "AltAz": mnt_str = "ALTZ"
                 elif mnt_type == "ForkEq": mnt_str = "FORK"
+                elif mnt_type == "AltAlt": mnt_str = "ALAL"
                 else: mnt_str = "GERM"
                 
                 if self.sim_mode:
@@ -1058,6 +1061,8 @@ class VirtualTeensyApp(tk.Tk):
             if lang == "en":
                 az_str = "AZ Ratio" if self.cfg.get("mount_type", "AltAz") == "AltAz" else "RA Ratio"
                 alt_str = "ALT Ratio" if self.cfg.get("mount_type", "AltAz") == "AltAz" else "DEC Ratio"
+            if self.cfg.get("mount_type", "AltAz") == "AltAlt":
+                az_str, alt_str = ("Ratio Axe 1", "Ratio Axe 2") if lang == "fr" else ("Axis 1 Ratio", "Axis 2 Ratio")
             opts = ["Catalogues", "Pause Moteurs", "Vitesse", "Bips", "Alignement", "Parking", "Type Monture", az_str, alt_str, "Alim Moteurs", "Date/Heure", "Lieu Obs.", "Langue", "GPS Auto"] if lang == "fr" else ["Catalogs", "Pause Motors", "Speed", "Beeps", "Alignment", "Parking", "Mount Type", az_str, alt_str, "Motor Power", "Date/Time", "Location", "Language", "GPS Auto"]
             l1 = f"> {opts[self.settings_sel]}"[:20]
             l2 = "  " + (opts[self.settings_sel+1] if self.settings_sel+1 < len(opts) else "")[:18]
@@ -1121,7 +1126,7 @@ class VirtualTeensyApp(tk.Tk):
             
         elif self.state == self.UI_MOUNT:
             l0 = "[ TYPE MONTURE ]" if lang == "fr" else "[ MOUNT TYPE ]"
-            mount_str = "Alt-Azimutale" if self.temp_mount_type == 0 else ("Fourche Equato" if self.temp_mount_type == 1 else "Equatoriale All.")
+            mount_str = ["Alt-Azimutale", "Fourche Equato", "Equatoriale All.", "Alt-Alt"][self.temp_mount_type]
             l1 = f"> {mount_str}"[:20]
             l2 = ""
             l3 = "[ENT] Valider" if lang == "fr" else "[ENT] Confirm"
@@ -1130,6 +1135,7 @@ class VirtualTeensyApp(tk.Tk):
             is_altaz = (self.cfg.get("mount_type", "AltAz") == "AltAz")
             lbl = "RATIO AZ" if is_altaz else "RATIO RA"
             if lang == "en": lbl = "AZ RATIO" if is_altaz else "RA RATIO"
+            if self.cfg.get("mount_type", "AltAz") == "AltAlt": lbl = "RATIO AXE 1" if lang == "fr" else "AXIS 1 RATIO"
             l0 = f"[ {lbl} ]"[:20]
             l1 = f" 1:{int(self.temp_ratio_az)}"[:20]
             rs = getattr(self, 'ratio_step', 1.0)
@@ -1140,6 +1146,7 @@ class VirtualTeensyApp(tk.Tk):
             is_altaz = (self.cfg.get("mount_type", "AltAz") == "AltAz")
             lbl = "RATIO ALT" if is_altaz else "RATIO DEC"
             if lang == "en": lbl = "ALT RATIO" if is_altaz else "DEC RATIO"
+            if self.cfg.get("mount_type", "AltAz") == "AltAlt": lbl = "RATIO AXE 2" if lang == "fr" else "AXIS 2 RATIO"
             l0 = f"[ {lbl} ]"[:20]
             l1 = f" 1:{int(self.temp_ratio_alt)}"[:20]
             rs = getattr(self, 'ratio_step', 1.0)
@@ -1489,7 +1496,7 @@ class VirtualTeensyApp(tk.Tk):
                     self.process_queue()
                 elif self.settings_sel == 6:
                     mt = self.cfg.get("mount_type", "AltAz")
-                    self.temp_mount_type = 0 if mt == "AltAz" else (1 if mt == "ForkEq" else 2)
+                    self.temp_mount_type = {"AltAz": 0, "ForkEq": 1, "GermanEq": 2, "AltAlt": 3}.get(mt, 0)
                     self.state = self.UI_MOUNT
                 elif self.settings_sel == 7:
                     self.temp_ratio_az = float(self.cfg.get("gear_ratio_az", 2000.0))
@@ -1533,14 +1540,12 @@ class VirtualTeensyApp(tk.Tk):
             if btn == "LEFT":
                 self.state = self.UI_SETTINGS
             elif btn in ("UP", "DOWN"):
-                self.temp_mount_type = (self.temp_mount_type + 1) % 3
+                self.temp_mount_type = (self.temp_mount_type + (3 if btn == "UP" else 1)) % 4
             elif btn == "ENTER":
-                mt = "AltAz" if self.temp_mount_type == 0 else ("ForkEq" if self.temp_mount_type == 1 else "GermanEq")
+                mt = ["AltAz", "ForkEq", "GermanEq", "AltAlt"][self.temp_mount_type]
                 self.cfg.set("mount_type", mt)
                 self.cfg.save()
-                if mt == "AltAz": self.send_cmd(":BMa#")
-                elif mt == "ForkEq": self.send_cmd(":BMe#")
-                else: self.send_cmd(":BMg#")
+                self.send_cmd({"AltAz": ":BMa#", "ForkEq": ":BMe#", "GermanEq": ":BMg#", "AltAlt": ":BMl#"}[mt])
                 lang = self.cfg.get("language", "fr")
                 if lang == "en":
                     self.set_msg(" MOUNT TYPE SET  ", "", "", "", 1200, self.UI_SETTINGS)
@@ -1693,12 +1698,10 @@ class VirtualTeensyApp(tk.Tk):
             if btn == "LEFT":
                 self.state = self.UI_SETTINGS
             elif btn in ("UP", "DOWN"):
-                self.temp_mount_type = (self.temp_mount_type + 1) % 3
+                self.temp_mount_type = (self.temp_mount_type + (3 if btn == "UP" else 1)) % 4
             elif btn == "ENTER":
-                if self.temp_mount_type == 0: self.send_cmd(":BMa#")
-                elif self.temp_mount_type == 1: self.send_cmd(":BMe#")
-                else: self.send_cmd(":BMg#")
-                self.cfg.set("mount_type", ["AltAz", "ForkEq", "GermanEq"][self.temp_mount_type])
+                self.send_cmd([":BMa#", ":BMe#", ":BMg#", ":BMl#"][self.temp_mount_type])
+                self.cfg.set("mount_type", ["AltAz", "ForkEq", "GermanEq", "AltAlt"][self.temp_mount_type])
                 self.cfg.save()
                 lang = self.cfg.get("language", "fr")
                 if lang == "en":
@@ -1722,6 +1725,7 @@ class VirtualTeensyApp(tk.Tk):
                 is_altaz = (self.cfg.get("mount_type", "AltAz") == "AltAz")
                 lbl = "RATIO AZ" if is_altaz else "RATIO RA"
                 if lang == "en": lbl = "AZ RATIO" if is_altaz else "RA RATIO"
+                if self.cfg.get("mount_type", "AltAz") == "AltAlt": lbl = "RATIO AXE 1" if lang == "fr" else "AXIS 1 RATIO"
                 self.set_msg(f" {lbl} OK".ljust(20), "", "", "", 1500, self.UI_SETTINGS)
                 
         elif self.state == self.UI_RATIO_ALT:
@@ -1740,6 +1744,7 @@ class VirtualTeensyApp(tk.Tk):
                 is_altaz = (self.cfg.get("mount_type", "AltAz") == "AltAz")
                 lbl = "RATIO ALT" if is_altaz else "RATIO DEC"
                 if lang == "en": lbl = "ALT RATIO" if is_altaz else "DEC RATIO"
+                if self.cfg.get("mount_type", "AltAz") == "AltAlt": lbl = "RATIO AXE 2" if lang == "fr" else "AXIS 2 RATIO"
                 self.set_msg(f" {lbl} OK".ljust(20), "", "", "", 1500, self.UI_SETTINGS)
                 
         self.update_lcd()

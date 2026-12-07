@@ -53,7 +53,13 @@ static void recalculatePPD() {
   interrupts();
 }
 
-uint8_t mountType = 1; // 0=AltAz, 1=ForkEq, 2=GermanEq (configure par defaut en equatorial pour la monture)
+uint8_t mountType = 1; // 0=AltAz, 1=ForkEq, 2=GermanEq, 3=AltAlt (configure par defaut en equatorial pour la monture)
+// AltAlt : axe 1 horizontal oriente nord-sud, axe 2 perpendiculaire, qui porte le tube.
+// Axe 1 (az) : 0 = tube dans le plan du meridien, + vers l'ouest (comme un angle horaire) ;
+// axe 2 (alt) : 0 = plan est-ouest passant par le zenith, + vers le nord. Repos : zenith (0, 0).
+// C'est la geometrie d'une fourche equatoriale a la latitude 0 : son "pole" est le point
+// nord de l'horizon. Plus de trou au zenith ; il est aux points nord et sud de l'horizon.
+static inline bool isEqMount() { return mountType == 1 || mountType == 2; }
 
 // === VITESSES (microsecondes) ===
 #define STEP_DELAY_FAST   35      // 28.5 kHz max - clamp to avoid loop jitter on Mega 2560
@@ -135,7 +141,7 @@ float parkAz = 0.0;
 // contrepoids a l'horizontale, en butee de meridien.
 // Fourche : tube au pole, descente sur le meridien (az = 0, AD = TSL).
 // AltAz : horizon nord.
-static double homeAlt(uint8_t t) { return (t >= 1) ? 90.0 : 0.0; }
+static double homeAlt(uint8_t t) { return (t == 1 || t == 2) ? 90.0 : 0.0; }   // AltAlt : zenith (0, 0)
 static double homeAz(uint8_t t)  { return (t == 2) ? 90.0 : 0.0; }
 static bool altReversed = false;
 static uint8_t trackRate=0;
@@ -277,7 +283,7 @@ static void loadStateFromEEPROM() {
     if(backlashAlt > 10000) backlashAlt = 0;
     recalculatePPD();
     if(isnan(derotPPD) || derotPPD < 1.0) derotPPD = 100.0;
-    if (isnan(parkAlt) || parkAlt < -90.0 || parkAlt > 90.0) parkAlt = (mountType >= 1) ? 90.0 : 0.0;
+    if (isnan(parkAlt) || parkAlt < -90.0 || parkAlt > 90.0) parkAlt = homeAlt(mountType);
     if (isnan(parkAz) || parkAz < 0.0 || parkAz > 360.0) parkAz = homeAz(mountType);
     
     if (isnan(siteLat) || siteLat < -90.0 || siteLat > 90.0 ||
@@ -291,7 +297,7 @@ static void loadStateFromEEPROM() {
         isnan(gearRatioAZ) || gearRatioAZ < 1.0 || gearRatioAZ > 10000.0 ||
         isnan(gearRatioALT) || gearRatioALT < 1.0 || gearRatioALT > 10000.0 ||
         isnan(maxSlewRate) || maxSlewRate < 0.1 || maxSlewRate > 25.0 ||
-        mountType > 2) 
+        mountType > 3) 
     {
       motorStepsPerRev = 200;
       microstep = 125; 
@@ -753,13 +759,91 @@ static void refrHaDec(double *ha, double *dec, int sens) {
   *dec = atan2(wz, sqrt(wx * wx + wy * wy)) * RAD_TO_DEG;
 }
 
+// AltAlt : hauteur/azimut (nord = 0, est = 90) <-> axes (e = axe 2, a = axe 1, 0..360).
+// Formes en atan2, justes aussi pres des points nord et sud de l'horizon.
+static void hz2altalt(double alt, double az, double *e, double *a) {
+  double ca = cos(alt * DEG_TO_RAD);
+  double n = ca * cos(az * DEG_TO_RAD), est = ca * sin(az * DEG_TO_RAD), u = sin(alt * DEG_TO_RAD);
+  *e = atan2(n, sqrt(est * est + u * u)) * RAD_TO_DEG;
+  double x = atan2(-est, u) * RAD_TO_DEG;
+  if (x < 0.0) x += 360.0;
+  if (x >= 360.0) x -= 360.0;
+  *a = x;
+}
+static void altalt2hz(double e, double a, double *alt, double *az) {
+  double ce = cos(e * DEG_TO_RAD);
+  double n = sin(e * DEG_TO_RAD), est = -ce * sin(a * DEG_TO_RAD), u = ce * cos(a * DEG_TO_RAD);
+  *alt = atan2(u, sqrt(n * n + est * est)) * RAD_TO_DEG;
+  double z = atan2(est, n) * RAD_TO_DEG;
+  if (z < 0.0) z += 360.0;
+  if (z >= 360.0) z -= 360.0;
+  *az = z;
+}
+
+// AltAlt : angle horaire / dec vraies (deg) <-> axes, en passant par le vecteur
+// (nord, est, haut) : pas d'asin ni d'acos pres du zenith, ou ils perdent
+// jusqu'a une minute d'arc en flottant 32 bits (Mega). Refraction sur la hauteur.
+static void hadec2altalt(double ha, double dec, double *e, double *a) {
+  double hr = ha * DEG_TO_RAD, dr = dec * DEG_TO_RAD, lr = siteLat * DEG_TO_RAD;
+  double n = sin(dr) * cos(lr) - cos(dr) * cos(hr) * sin(lr);
+  double est = -cos(dr) * sin(hr);
+  double u = sin(dr) * sin(lr) + cos(dr) * cos(hr) * cos(lr);
+  if (refractionOn) {
+    double ch = sqrt(n * n + est * est);
+    double h = atan2(u, ch) * RAD_TO_DEG;
+    double h2 = (h + refrDeg(h)) * DEG_TO_RAD;
+    if (ch > 1.0e-9) { double k = cos(h2) / ch; n *= k; est *= k; }
+    u = sin(h2);
+  }
+  *e = atan2(n, sqrt(est * est + u * u)) * RAD_TO_DEG;
+  double x = atan2(-est, u) * RAD_TO_DEG;
+  if (x < 0.0) x += 360.0;
+  if (x >= 360.0) x -= 360.0;
+  *a = x;
+}
+// Sans refraction (les axes l'ont deja retiree) ; ha en deg, 0..360.
+static void altalt2hadec(double e, double a, double *ha, double *dec) {
+  double ce = cos(e * DEG_TO_RAD), lr = siteLat * DEG_TO_RAD;
+  double n = sin(e * DEG_TO_RAD), est = -ce * sin(a * DEG_TO_RAD), u = ce * cos(a * DEG_TO_RAD);
+  double z = n * cos(lr) + u * sin(lr);                  // vers le pole
+  double x = u * cos(lr) - n * sin(lr);                  // vers l'equateur, au meridien
+  *dec = atan2(z, sqrt(x * x + est * est)) * RAD_TO_DEG;
+  double h = atan2(-est, x) * RAD_TO_DEG;
+  if (h < 0.0) h += 360.0;
+  if (h >= 360.0) h -= 360.0;
+  *ha = h;
+}
+
+// AltAlt : hauteur vraie (deg) d'une position d'axes (equatoriale a la latitude 0).
+static double altaltAlt(double e, double a) {
+  double sa = cos(e * DEG_TO_RAD) * cos(a * DEG_TO_RAD);
+  return asin(constrain(sa, -1.0, 1.0)) * RAD_TO_DEG;
+}
+
+// Trou de la monture (keyhole), ou l'axe 1 devrait tourner trop vite : le zenith
+// en AltAz (hauteur > ALT_MAX), les points nord et sud de l'horizon en AltAlt
+// (|axe 2| > ALT_MAX). Rend le depassement en degres (> 0 = dans le trou).
+static double keyholeOver(double e, double hAlt) {
+  if (mountType == 0) return hAlt - ALT_MAX;
+  if (mountType == 3) return fabs(e) - ALT_MAX;
+  return -1.0;
+}
+
 // Refraction dans les coordonnees de la monture (alt, az) : sens > 0 vrai ->
 // apparent, sens < 0 apparent -> vrai. AltAz : alt = hauteur ; fourche :
 // az = angle horaire, alt = dec ; allemande retournee : az = AH + 180, alt = 180 - dec.
+// AltAlt : passage par la hauteur et l'azimut.
 static void refrMount(double *alt, double *az, int sens) {
   if (!refractionOn) return;
   if (mountType == 0) {
     *alt = (sens > 0) ? *alt + refrDeg(*alt) : unrefract(*alt);
+    return;
+  }
+  if (mountType == 3) {
+    double h, z;
+    altalt2hz(*alt, *az, &h, &z);
+    h = (sens > 0) ? h + refrDeg(h) : unrefract(h);
+    hz2altalt(h, z, alt, az);
     return;
   }
   bool flipped = (mountType == 2) && !(*alt >= -90.0 && *alt <= 90.0);
@@ -786,6 +870,10 @@ static void rd2aa_at(double ra, double dec, double *alt, double *az, double offs
   double ha = fmod(ha_hours * 15.0, 360.0);
   if (ha < 0.0) ha += 360.0;
   
+  if (mountType == 3) {
+    hadec2altalt(ha, dec, alt, az);
+    return;
+  }
   if (mountType == 1) {
     *alt = dec;
     *az = ha;
@@ -847,6 +935,16 @@ static void aa2rd_d(double alt, double az, double *ra_h, double *dec_d) {
     *ra_h = ra;
     return;
   }
+  if (mountType == 3) {
+    double ha, dec;
+    altalt2hadec(alt, az, &ha, &dec);
+    *dec_d = dec;
+    double ra = lst() - (ha / 15.0);
+    while (ra < 0) ra += 24.0;
+    while (ra >= 24.0) ra -= 24.0;
+    *ra_h = ra;
+    return;
+  }
   double ar=alt*DEG_TO_RAD,zr=az*DEG_TO_RAD,lr=siteLat*DEG_TO_RAD;
   double sd=sin(ar)*sin(lr)+cos(ar)*cos(lr)*cos(zr);
   double dec=asin(sd)*RAD_TO_DEG;
@@ -882,6 +980,7 @@ static double getPhysicalAlt() {
   if (mountType == 0) {
     return currAlt;
   }
+  if (mountType == 3) return altaltAlt(currAlt, currAz);
   double ha, dec;
   double az_norm = fmod(currAz, 360.0);
   if (az_norm < 0) az_norm += 360.0;
@@ -903,6 +1002,7 @@ static double getPhysicalAz() {
   if (mountType == 0) {
     return currAz;
   }
+  if (mountType == 3) { double h, z; altalt2hz(currAlt, currAz, &h, &z); return z; }
   double ha, dec;
   double az_norm = fmod(currAz, 360.0);
   if (az_norm < 0) az_norm += 360.0;
@@ -1119,7 +1219,7 @@ static void updatePos() {
   formatRaDec(currRA, currDEC);
 
   double physAlt = getPhysicalAlt();
-  if (physAlt < ALT_MIN || (mountType == 0 && physAlt > ALT_MAX)) {
+  if (physAlt < ALT_MIN || keyholeOver(currAlt, physAlt) > 0.0) {
     if (physAlt < ALT_MIN) {
       if (tracking) {
         tracking = false;
@@ -1222,7 +1322,8 @@ static double altAxisDeg() {
 }
 
 static double azSlewDelta(double tAz) {
-  if (mountType == 1) return wrap180(tAz) - azAxisDeg();
+  // AltAlt comme la fourche : axe 1 dans ]-180, +180], jamais par 180 (tube sous l'horizon).
+  if (mountType == 1 || mountType == 3) return wrap180(tAz) - azAxisDeg();
   double azD = tAz - currAz;
   if (azD > 180.0) azD -= 360.0;
   if (azD < -180.0) azD += 360.0;
@@ -1285,7 +1386,9 @@ static int slewToAA(double tAlt, double tAz) {
   if (alarmActive || slewing) return 0;
   double startPhysAlt = getPhysicalAlt();
   double targetAlt = tAlt;
-  if (mountType >= 1) {
+  if (mountType == 3) {
+    targetAlt = altaltAlt(tAlt, tAz);
+  } else if (mountType >= 1) {
     // tAz is HA (motor Az), tAlt is DEC (motor Alt)
     double ha, dec;
     double az_norm = fmod(tAz, 360.0);
@@ -1303,7 +1406,7 @@ static int slewToAA(double tAlt, double tAz) {
     targetAlt = asin(constrain(sa, -1.0, 1.0)) * RAD_TO_DEG;
   }
   double targetPhysAlt = targetAlt;
-  if (targetPhysAlt < ALT_MIN - 0.01 || (mountType == 0 && targetPhysAlt > ALT_MAX + 0.01)) {
+  if (targetPhysAlt < ALT_MIN - 0.01 || keyholeOver(tAlt, targetPhysAlt) > 0.01) {
     limitHit = true;
     return 0;
   }
@@ -1311,6 +1414,7 @@ static int slewToAA(double tAlt, double tAz) {
   // currAz/currAlt datent du dernier updatePos(), jusqu'a 200 ms de suivi plus tot, et
   // plus du tout rafraichis apres :Td. Le trajet doit partir de la position reelle.
   axesFromSteps();
+  const double startE = currAlt;
   double azD=azSlewDelta(tAz);
   
   long azS=(long)(azD*AZ_PPD);
@@ -1442,9 +1546,12 @@ static int slewToAA(double tAlt, double tAz) {
       formatRaDec(iRA, iDEC);
 
       double physAlt = getPhysicalAlt();
-      if (physAlt < ALT_MIN || (mountType == 0 && physAlt > ALT_MAX)) {
+      if (physAlt < ALT_MIN || keyholeOver(currAlt, physAlt) > 0.0) {
         bool triggerLower = (physAlt < ALT_MIN && targetPhysAlt < startPhysAlt);
-        bool triggerUpper = (mountType == 0 && physAlt > ALT_MAX && targetPhysAlt > startPhysAlt);
+        // Trou : on n'arrete que si le GoTo s'y enfonce (AltAz : vers le zenith ;
+        // AltAlt : |axe 2| qui grandit).
+        bool triggerUpper = (keyholeOver(currAlt, physAlt) > 0.0) &&
+                            ((mountType == 0) ? (targetPhysAlt > startPhysAlt) : (fabs(tAlt) > fabs(startE)));
         if (triggerLower || triggerUpper) {
           limitHit = true;
           if (triggerLower) {
@@ -1602,7 +1709,8 @@ ISR(TIMER1_COMPA_vect) {
       else if (alt_accum <= -1000000L) { alt_accum += 1000000L; d = -1; }
       if (d != 0) {
         long nextAlt = altPos + d;
-        if (mountType == 0 && (nextAlt < altMinSteps || nextAlt > altMaxSteps)) {
+        if ((mountType == 0 && (nextAlt < altMinSteps || nextAlt > altMaxSteps)) ||
+            (mountType == 3 && (nextAlt > altMaxSteps || nextAlt < -altMaxSteps))) {
           limitHit = true;
           tracking = false;
           // Butee : on avorte l'impulsion sur LES DEUX axes et on fait
@@ -1705,7 +1813,7 @@ static void doTrack() {
   }
 
   double physAlt = getPhysicalAlt();
-  if (physAlt < ALT_MIN || (mountType == 0 && physAlt > ALT_MAX)) {
+  if (physAlt < ALT_MIN || keyholeOver(currAlt, physAlt) > 0.0) {
     tracking=false; limitHit=true; trkStartLST=0.0;
     if (physAlt < ALT_MIN) {
       alarmActive = true;
@@ -2084,7 +2192,7 @@ static void horizNow(double *alt, double *az) {
 // (hors limites, meme code qu'OnStepX) et :CS# ne fait rien.
 #define SYNC_POLE_LIMIT 85.0
 static bool syncNearPole(double dec_d) {
-  return mountType != 0 && fabs(dec_d) > SYNC_POLE_LIMIT;
+  return isEqMount() && fabs(dec_d) > SYNC_POLE_LIMIT;
 }
 
 static void processCmd(const char* cmd, uint8_t ci, Print& out) {
@@ -2191,6 +2299,7 @@ static void processCmd(const char* cmd, uint8_t ci, Print& out) {
     if (mountType == 0) out.print(F("AltAz#"));
     else if (mountType == 1) out.print(F("ForkEq#"));
     else if (mountType == 2) out.print(F("GermanEq#"));
+    else if (mountType == 3) out.print(F("AltAlt#"));
     return;
   }
   if(c1=='G'&&c2=='N'){ out.print(F("Observatory#")); return; }
@@ -2273,6 +2382,8 @@ static void processCmd(const char* cmd, uint8_t ci, Print& out) {
     rd2aa(ra_h,dec_d,&tA,&tZ);
     double targetAlt = (mountType == 0) ? tA : getAstronomicalAlt(ra_h, dec_d);
     if(targetAlt < ALT_MIN - 0.01){ limitHit=true; out.print(F("1Below horizon#")); return; }
+    // AltAlt : trou des points nord et sud de l'horizon (code OnStep 6, hors limites).
+    if(mountType == 3 && keyholeOver(tA, targetAlt) > 0.01){ limitHit=true; out.print(F("6Outside limits#")); return; }
     // Reference de l'astre suivi (Lune, Soleil) a l'instant de la commande, puis
     // cible anticipee a l'arrivee (deux passes : la duree depend du trajet).
     uint8_t rate0 = trackRate;
@@ -2299,19 +2410,26 @@ static void processCmd(const char* cmd, uint8_t ci, Print& out) {
     if (slewing) { out.write('1'); return; }
     if(!haveAltAzTarget){ out.write('2'); return; }
     double targetAlt = inAlt;
-    if (mountType >= 1) {
+    // Alt-alt : :Sa/:Sz donnent la hauteur et l'azimut (comme OnStep, ce que
+    // demandent NINA/ASCOM), convertis ici en positions des deux axes.
+    double mAlt = inAlt, mAz = inAz;
+    if (mountType == 3) hz2altalt(inAlt, inAz, &mAlt, &mAz);
+    if (mountType == 1 || mountType == 2) {
       double hr = inAz * DEG_TO_RAD;
       double dr = inAlt * DEG_TO_RAD;
       double lr = siteLat * DEG_TO_RAD;
       double sa = sin(dr) * sin(lr) + cos(dr) * cos(lr) * cos(hr);
       targetAlt = asin(constrain(sa, -1.0, 1.0)) * RAD_TO_DEG;
     }
-    if (targetAlt < ALT_MIN - 0.01 || (mountType == 0 && targetAlt > ALT_MAX + 0.01)) {
+    if (targetAlt < ALT_MIN - 0.01 || (mountType != 3 && keyholeOver(mAlt, targetAlt) > 0.01)) {
       limitHit=true; out.print(F("1Below horizon#")); return;
     }
+    if (mountType == 3 && keyholeOver(mAlt, targetAlt) > 0.01) {
+      limitHit=true; out.print(F("6Outside limits#")); return;
+    }
     out.write('0');
-    if(slewToAA(inAlt, inAz)){
-      long rs, ds; aa2rd(inAlt, inAz, &rs, &ds);
+    if(slewToAA(mAlt, mAz)){
+      long rs, ds; aa2rd(mAlt, mAz, &rs, &ds);
       setTrk(rs/3600.0, ds/3600.0); parked = false;
     }
     return;
@@ -2585,7 +2703,9 @@ static void processCmd(const char* cmd, uint8_t ci, Print& out) {
       if(c3=='a') newType = 0;
       else if(c3=='e') newType = 1;
       else if(c3=='g') newType = 2;
-      // Position de parking par defaut : horizon nord en AltAz, pole en equatorial.
+      else if(c3=='l') newType = 3;      // AltAlt
+      // Position de parking par defaut : horizon nord en AltAz, pole en equatorial,
+      // zenith en AltAlt.
       // Laissee au defaut de l'ancien type, elle suit le nouveau. Sinon, d'equatorial
       // en AltAz, le parking visait 90 deg, au-dessus de ALT_MAX : la monture se
       // declarait parquee sans avoir bouge.
@@ -2923,6 +3043,10 @@ void updateBuzzer(){
       tryingForbiddenMove = true;
     }
   }
+  if (mountType == 3 && altMove != 0) {
+    double nA = (double)(altPos + altMove)/ALT_PPD;
+    if (fabs(nA) > ALT_MAX && fabs(nA) > fabs((double)altPos/ALT_PPD)) tryingForbiddenMove = true;
+  }
 
   if (tryingForbiddenMove && buzzerEnabled) {
     if (!limitBuzzActive) {
@@ -3153,7 +3277,10 @@ void loop() {
                     else if (nA < ALT_MIN && altActiveMove > 0) allowed = true;
                     else if (nA > ALT_MAX && altActiveMove < 0) allowed = true;
                     
-                    if(mountType >= 1 || allowed){
+                    // AltAlt : l'axe 2 n'est pas une hauteur (l'horizon est surveille par
+                    // updatePos) ; seul le trou des points nord et sud l'arrete.
+                    if (mountType == 3) allowed = (fabs(nA) <= ALT_MAX) || (nA * altActiveMove < 0);
+                    if(isEqMount() || allowed){
                         setDirAlt(altActiveMove);
                         stepPulse(ALT_STEP); altPos+=altActiveMove;
                     } else {

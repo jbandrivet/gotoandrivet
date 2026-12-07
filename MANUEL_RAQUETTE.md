@@ -47,12 +47,15 @@ Gère la mise au repos de la monture.
 Définit la géométrie de votre monture :
 - Alt-Az (Azimutale)
 - Equatorial (Fourche ou Allemande)
+- Alt-Alt : axe 1 horizontal orienté nord-sud, axe 2 perpendiculaire qui porte le tube. Les deux axes à 0 = tube au zénith (position de repos). Axe 1 positif vers l'ouest, axe 2 positif vers le nord. Pas de trou au zénith (il est aux points nord et sud de l'horizon), pas de PEC.
+
+La liste tient sur 3 lignes : elle défile d'un cran pour afficher AltAlt.
 
 ### 8. Ratio AZ / Ratio RA
-Règle la démultiplication mécanique (ratio des poulies/engrenages) de l'axe Azimut (ou Ascension Droite).
+Règle la démultiplication mécanique (ratio des poulies/engrenages) de l'axe Azimut (ou Ascension Droite, ou axe 1 en Alt-Alt).
 
 ### 9. Ratio ALT / Ratio DEC
-Règle la démultiplication mécanique de l'axe Altitude (ou Déclinaison).
+Règle la démultiplication mécanique de l'axe Altitude (ou Déclinaison, ou axe 2 en Alt-Alt).
 
 ### 10. Alim Moteurs
 Permet d'allumer ou d'éteindre complètement l'étage de puissance des moteurs manuellement.
