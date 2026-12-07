@@ -9,7 +9,8 @@ Cotes reprises de boitier_raquette.scad et de l'assemblage boitier_raquette_asse
 (repère de l'assemblage : carte posée sur les entretoises, dessus de la carte à Z = 9,1).
 
 Usage : freecadcmd boutons_raquette.py   ->  boitier_raquette_boutons.stl (les 5 boutons, à plat
-sur le plateau, tête en bas : aucun support nécessaire).
+sur le plateau, tête en bas : aucun support nécessaire) + boitier_raquette_bouton_fleche.step et
+boitier_raquette_bouton_ok.step (un fichier par modèle, pour une commande d'impression à l'unité).
 Depuis FreeCAD, boutons_en_place() donne les 5 boutons à leur place dans l'assemblage.
 """
 
@@ -104,8 +105,24 @@ def exporter_stl(chemin):
     return maillage
 
 
+def exporter_step(dossier):
+    """Un STEP par modèle de bouton, tête en bas, pour une commande d'impression 3D à l'unité
+    (JLC3DP...) : flèche (4 par raquette) et OK (1 par raquette)."""
+    noms = []
+    for nom, ok in (("boitier_raquette_bouton_fleche.step", False), ("boitier_raquette_bouton_ok.step", True)):
+        b = bouton(ok)
+        b.rotate(App.Vector(0, 0, 0), App.Vector(1, 0, 0), 180)
+        b.translate(App.Vector(0, 0, -b.BoundBox.ZMin))
+        b.exportStep(os.path.join(dossier, nom))
+        noms.append((nom, b))
+    return noms
+
+
 # freecadcmd donne au script son nom de fichier, pas "__main__" : on regarde la ligne de commande
 if __name__ == "__main__" or any(a.endswith("boutons_raquette.py") for a in sys.argv):
     ici = os.path.dirname(os.path.abspath(__file__))
     m = exporter_stl(os.path.join(ici, "boitier_raquette_boutons.stl"))
     print(f"boitier_raquette_boutons.stl : {m.CountFacets} facettes")
+    for nom, b in exporter_step(ici):
+        bb = b.BoundBox
+        print(f"{nom} : valide {b.isValid()}, {len(b.Solids)} solide, Ø{bb.XLength:.1f} x {bb.ZLength:.2f} mm, {b.Volume:.1f} mm3")
