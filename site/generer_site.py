@@ -70,7 +70,8 @@ MENU = (("index.html", "Accueil"), ("telecharger.html", "Télécharger"), ("docu
         ("materiel.html", "Cartes et boîtiers"), ("liste-achats.html", "Liste d'achat"),
         ("nouveautes.html", "Nouveautés"), ("contribuer.html", "Contribuer"))
 
-LIENS = (("OnStep", "https://onstep.groups.io/g/main/wiki"), ("KStars et Ekos", "https://kstars.kde.org/fr/"),
+SPECTROBOX = "https://jbandrivet.github.io/spectrobox/"
+LIENS = (("SpectroBox (spectro)", SPECTROBOX), ("OnStep", "https://onstep.groups.io/g/main/wiki"), ("KStars et Ekos", "https://kstars.kde.org/fr/"),
          ("Stellarium", "https://stellarium.org/fr/"), ("Astrometry.net", "https://astrometry.net/"),
          ("PHD2 Guiding", "https://openphdguiding.org/"), ("INDI", "https://indilib.org/"),
          ("N.I.N.A.", "https://nighttime-imaging.eu/"), ("ASCOM", "https://ascom-standards.org/"))
@@ -773,6 +774,13 @@ objet ; sous Linux, elle s'occupe aussi de la caméra, de l'astrométrie et du g
 {recents}
 </ul>
 <p><a href="nouveautes.html">Tout l'historique →</a></p>
+</section>
+<section class="panneau">
+<h2>★ Et pour la spectroscopie : SpectroBox ★</h2>
+<p>SpectroBox transforme un Raspberry Pi en boîtier de spectroscopie pour le télescope : monture, caméras,
+fente, guidage, spectre et dôme sur un seul écran tactile. Avec elle : le module spectro pour Ekos et
+SpectroLab pour traiter les spectres. Elle pilote aussi une monture GotoAndrivet.</p>
+<p class="centre"><a class="bouton" href="{SPECTROBOX}">► Le site de SpectroBox</a></p>
 </section>"""
     return page("Accueil", "index.html", contenu, version)
 
