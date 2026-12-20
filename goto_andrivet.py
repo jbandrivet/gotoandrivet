@@ -40,7 +40,7 @@ CORRECTIONS v5.1 (alignement protocoles avec Mega v9.0+) :
     interdit goto/sync tant que :SC + :SL n'ont pas été envoyés.
   - Sim _sim_gu retourne maintenant un format OnStep valide
     pour que detect_firmware() fonctionne en mode simulation.
-  - Baud par défaut : 19200 (Mega v9.1 passe à 19200 sur USB)
+  - Baud par défaut : 38400 (même vitesse que les firmwares Mega et Teensy)
 """
 
 # ── Imports standard ──────────────────────────────────────────
