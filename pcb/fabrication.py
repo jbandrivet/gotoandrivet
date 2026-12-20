@@ -194,6 +194,11 @@ JLC_PASTILLES = {"C22452": {"1": "2", "2": "1"},     # diode SS54 (SMA) : barre 
 # pastilles sont plus écartées chez JLCPCB (± 4,5 mm) que chez KiCad (± 4 mm), même centre, le
 # condensateur se soude sur les deux.
 JLC_ECART_MAX = 0.55
+# Pièces traversantes à pattes axiales : l'usine plie les pattes à l'écart des trous de la carte.
+# Diode SR560 C129838 : pattes à ± 6,8 mm chez JLCPCB, trous à ± 7,62 sur la carte (même centre).
+# Sa barre de cathode est côté pastille 1, comme KiCad (C38272 la mettait côté 2 sans correspondance
+# ici : elle aurait été posée à l'envers).
+JLC_ECART_PIECE = {"C129838": 0.85}
 
 
 def jlc_placement(f, lcsc, dossier):
@@ -231,7 +236,7 @@ def jlc_placement(f, lcsc, dossier):
         ecart = max(((c.x - s.x - dx) ** 2 + (c.y - s.y - dy) ** 2) ** 0.5 for c, s in paires)
         if meilleur is None or ecart < meilleur[0]:
             meilleur = (ecart, dx, dy, rot)
-    if meilleur is None or pcbnew.ToMM(meilleur[0]) > JLC_ECART_MAX:
+    if meilleur is None or pcbnew.ToMM(meilleur[0]) > JLC_ECART_PIECE.get(lcsc, JLC_ECART_MAX):
         raise SystemExit(f"{f.GetReference()} : l'empreinte JLCPCB {lcsc} ne tombe pas sur la carte")
     if pcbnew.ToMM(meilleur[0]) > 0.1:
         print(f"  {f.GetReference()} ({lcsc}) : pastilles décalées de {pcbnew.ToMM(meilleur[0]):.2f} mm au plus")

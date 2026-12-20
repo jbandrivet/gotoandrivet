@@ -16,7 +16,7 @@ MBR20100CT TO-220,D_IN,TO-220-3_Vertical,C173465
 Resistor 10k ohm 0805,"R_BUZ_PD,R_EN_ALT,R_EN_AZ,R_EN_DEROT,R_EN_FOCUS",R_0805_2012Metric,C17414
 Resistor 1k ohm 0805,R_BUZ_B,R_0805_2012Metric,C17513
 Resistor 68 ohm 1206 1/4 W,R_BUZ,R_1206_3216Metric,C17976
-Schottky diode SR560 DO-201AD,D_SCHOTTKY,D_DO-201AD_P15.24mm_Horizontal,C38272
+Schottky diode SR560 DO-201AD,D_SCHOTTKY,D_DO-201AD_P15.24mm_Horizontal,C129838
 "Screw terminal block 2P, pitch 5.08 mm","J_PWR_36V,J_VM_ALT,J_VM_AZ,J_VM_DEROT,J_VM_FOCUS",CONN-TH_2P-P5.08_DIBO_DB128V-5.08,C2915639
 "Screw terminal block 4P, pitch 3.5 mm (Phoenix PT 1,5/4-3,5-H or equivalent)","J_SIG_ALT,J_SIG_AZ,J_SIG_DEROT,J_SIG_FOCUS","TerminalBlock_Phoenix_PT-1,5-4-3.5-H_1x04_P3.50mm_Horizontal",C2757925
 TR5 fuse 4 A time-lag (Littelfuse 372),F_IN,Fuse_Littelfuse_372_D8.50mm,C142763

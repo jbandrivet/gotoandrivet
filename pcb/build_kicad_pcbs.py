@@ -1038,7 +1038,8 @@ JLC_LCSC = {
     "BUZZER": "C2687681",      # buzzer passif électromagnétique 12 mm, 5 V, 42 ohms, pas de 6,5 mm
     "C_220u_63V": "C106670", "C_100u_63V": "C2990945", "C_220u_25V": "C160162",
     "L_33u": "C2983067",       # 33 uH 3,8 A, CMS blindée 12 x 12 mm
-    "LM2596HV": "C22439327", "MBR20100CT": "C173465", "SR560": "C38272", "F_T4A": "C142763",
+    "LM2596HV": "C22439327", "MBR20100CT": "C173465", "SR560": "C129838",  # DIYI SR560 (MDD C38272 en rupture, 2026-12-20)
+    "F_T4A": "C142763",
     "74ACT125": "C113254", "MMBT2222A": "C8512", "1N4148W": "C81598", "BSS138": "C82045",
 }
 
