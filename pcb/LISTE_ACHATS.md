@@ -143,7 +143,7 @@ Quatre drivers TMC5160A soudés sur la carte : azimut et hauteur jusqu'à 8 A pa
 | Alimentation 48 V continu, 10 A (24 V au moins, jamais plus de 52 V) | 1 | Sur le bornier J5 ; remplace l'alimentation 36 V ou 12 V des autres cartes |
 | Ventilateur 5 V, 80 x 80 x 25 mm, et ses 4 vis | 1 | Sous le couvercle, soufflant vers la carte ; +5V et GND d'une prise libre (J9 ou J10) |
 | Radiateur alu usiné (boitier_monture_8a_radiateur_alu.step) | 1 | Au fond du boîtier, sous les transistors ; plan des trous M3 dans pcb/usinage/ |
-| Tapis thermique isolant en silicone souple, 1,5 mm, 160 x 36 mm | 1 | Entre le radiateur et la carte |
+| Tapis thermique isolant en silicone très souple (Shore 00 de 30 environ), 1,5 mm, 36 x 20 mm | 4 | Un par axe entre le radiateur et la carte, sous les 8 transistors ; se découpent dans une plaque de 100 x 100 mm |
 | Insert laiton M3 à chaud, 5,7 mm de long (trou de 4 mm) | 12 | 6 pour la carte, 6 pour le couvercle |
 | Vis M3 x 6 | 10 | 6 pour la carte, 4 pour le radiateur (pas plus longues) |
 | Vis M3 x 8 à tête fraisée | 6 | Fermeture du couvercle |
