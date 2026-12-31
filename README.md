@@ -234,7 +234,7 @@ Il existe trois cartes monture, au choix selon les moteurs et les drivers. Le c�
 |---|---|---|---|
 | **StepStick** | `pcb/monture/` | 4 modules au format StepStick sur la carte (A4988, DRV8825, TMC2208/2209, TMC5160 en SPI) | `boitier_monture.scad`, 45 mm de haut |
 | **Drivers externes** | `pcb/monture_ext/` | 4 drivers externes (DM542, DM556, TB6600…), signaux 5 V et alimentation par axe | `boitier_monture_ext.scad`, 35 mm de haut |
-| **Drivers intégrés 8 A** | `pcb/monture_8a/` | 4 TMC5160A soudés sur la carte avec leurs transistors : AZ et ALT jusqu'à 8 A par phase, dérotateur et focuseur jusqu'à 3 A | pas encore |
+| **Drivers intégrés 8 A** | `pcb/monture_8a/` | 4 TMC5160A soudés sur la carte avec leurs transistors : AZ et ALT jusqu'à 8 A par phase, dérotateur et focuseur jusqu'à 3 A | `boitier_monture_8a.scad`, 63 mm de haut, avec ventilateur et radiateur |
 
 Sans PCB, câblez vous-même le Mega ou le Teensy en suivant le plan de câblage de la section 4. Dans l'outil de configuration, indiquez votre choix sur la ligne **« Câblage monture »** (PCB StepStick, PCB drivers externes ou câblage manuel). Avec un PCB, l'outil impose le Teensy 4.1, et la section TMC5160 n'est active qu'avec la carte StepStick. Le bouton **« Plan de câblage »** affiche les broches de la carte choisie et les connecteurs du PCB.
 
@@ -291,7 +291,9 @@ Sans PCB, câblez vous-même le Mega ou le Teensy en suivant le plan de câblage
   | 8 A efficaces, le maximum de la carte | 2660 mA |
 
   Ne dépassez jamais 2660 pour AZ et ALT. Si la fiche du moteur ne dit pas « efficace » (RMS), prenez la ligne « de crête ».
-- **Chaleur** : à 8 A, prévoyez un ventilateur sur la carte.
+- **Boîtier** `pcb/monture_8a/boitier_monture_8a.scad` (203 × 155 × 63 mm, plus quatre pattes et des pieds de 16 mm), jamais imprimé. À imprimer en ASA-CF, sans support ; `boitier_monture_8a_P2S.3mf` est prêt pour Bambu Studio (Bambu Lab P2S, buse de 0,4 mm, environ 8 h et 230 g). Douze inserts laiton M3 × 5,7 se posent à chaud : six pour la carte, six pour le couvercle.
+- **Chaleur** : obligatoire au-dessus d'environ 4 A, un ventilateur **5 V** de 80 × 80 × 25 mm se visse sous le couvercle et souffle vers la carte. Il se branche sur le +5V et le GND d'une prise libre (`J9` ou `J10`), jamais sur TX ou RX.
+- **Radiateur en alu** `boitier_monture_8a_radiateur_alu.step` (6061, 164 × 38 × 19,8 mm, 150 g, quatre trous à tarauder M3 : plan dans `pcb/usinage/`). Il se pose au fond du boîtier, sous les transistors, et ses ailettes sortent dessous. Quatre vis M3 × 6 par dessous, **pas plus longues** : elles toucheraient la carte. Entre lui et la carte, il faut un **tapis thermique isolant** (silicone souple, 1,5 mm, 160 × 36 mm) : le métal ne doit jamais toucher la carte. Sans radiateur, fermez la fenêtre du fond.
 - **Ne branchez et ne débranchez jamais un moteur sous tension** : le driver est soudé, il ne se remplace pas comme un module.
 - Borniers `J1` à `J4` (AZ, ALT, dérotateur, focuseur) : 1B/1A pour une bobine, 2A/2B pour l'autre. Raquette `J8`, GPS `J9`, PC `J10` : mêmes brochages que les autres cartes.
 - Dans l'outil de configuration, choisissez « PCB StepStick » : les TMC5160 s'y règlent de la même façon.

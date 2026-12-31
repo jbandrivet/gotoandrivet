@@ -93,7 +93,7 @@ Boîtier à imprimer en 3D (PETG conseillé dehors) : boitier_monture_base.stl e
 
 ## Monture : carte drivers intégrés 8 A
 
-Quatre drivers TMC5160A soudés sur la carte : azimut et hauteur jusqu'à 8 A par phase, dérotateur et focuseur jusqu'à 3 A. Alimentation de 24 à 48 V. Carte jamais essayée, sans boîtier pour l'instant.
+Quatre drivers TMC5160A soudés sur la carte : azimut et hauteur jusqu'à 8 A par phase, dérotateur et focuseur jusqu'à 3 A. Alimentation de 24 à 48 V. Carte jamais essayée. Boîtier de 203 x 155 x 63 mm.
 
 ### Composants de la carte, soudés par JLCPCB (257 pièces)
 
@@ -141,8 +141,18 @@ Quatre drivers TMC5160A soudés sur la carte : azimut et hauteur jusqu'à 8 A pa
 | Teensy 4.1 | 1 | S'enfiche sur J6 et J7 (barrettes femelles soudées par JLCPCB), USB vers le bord droit |
 | Barrette mâle 1 x 24, pas 2,54 mm | 2 | À souder sous le Teensy, sauf s'il est vendu avec ses broches |
 | Alimentation 48 V continu, 10 A (24 V au moins, jamais plus de 52 V) | 1 | Sur le bornier J5 ; remplace l'alimentation 36 V ou 12 V des autres cartes |
-| Ventilateur | 1 | Souffle sur la carte quand les moteurs dépassent environ 4 A |
-| Vis M3 et entretoises M3 | 6 | Fixation de la carte |
+| Ventilateur 5 V, 80 x 80 x 25 mm, et ses 4 vis | 1 | Sous le couvercle, soufflant vers la carte ; +5V et GND d'une prise libre (J9 ou J10) |
+| Radiateur alu usiné (boitier_monture_8a_radiateur_alu.step) | 1 | Au fond du boîtier, sous les transistors ; plan des trous M3 dans pcb/usinage/ |
+| Tapis thermique isolant en silicone souple, 1,5 mm, 160 x 36 mm | 1 | Entre le radiateur et la carte |
+| Insert laiton M3 à chaud, 5,7 mm de long (trou de 4 mm) | 12 | 6 pour la carte, 6 pour le couvercle |
+| Vis M3 x 6 | 10 | 6 pour la carte, 4 pour le radiateur (pas plus longues) |
+| Vis M3 x 8 à tête fraisée | 6 | Fermeture du couvercle |
+| Presse-étoupe M16 x 1,5 (câble de moteur ; vérifier le diamètre accepté) | 4 | Moteurs |
+| Presse-étoupe M20 x 1,5 | 1 | Alimentation |
+| Presse-étoupe PG7 ou M12 x 1,5 (câble de 3 à 6,5 mm) | 3 | Raquette, GPS, PC |
+| Vis M5 et rondelles | 4 | Boîtier sur la monture, à travers les pieds de 16 mm |
+
+Boîtier à imprimer en 3D (PETG conseillé dehors) : boitier_monture_8a_base.stl, boitier_monture_8a_couvercle.stl et boitier_monture_8a_pieds.stl (ASA-CF), dans `pcb/monture_8a/`.
 
 ## Raquette
 

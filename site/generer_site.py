@@ -585,9 +585,13 @@ MATERIEL = (
      "et 8 A par phase : quatre drivers TMC5160A et leurs transistors sont soudés sur la carte. Azimut et hauteur "
      "jusqu'à 8 A, dérotateur et focuseur jusqu'à 3 A. Alimentation de 24 à 48 V, jamais plus de 52 V. Même Teensy "
      "et même firmware que les autres cartes ; pour l'azimut et la hauteur, le vrai courant est trois fois la valeur "
-     "affichée (voir la documentation). Attention : cette carte n'a encore jamais été fabriquée ni essayée, et elle "
-     "n'a pas de boîtier.",
-     (), ""),
+     "affichée (voir la documentation). Attention : cette carte n'a encore jamais été fabriquée ni essayée.",
+     ("base", "couvercle", "pieds"),
+     "Boîtier de 203 x 155 x 63 mm, jamais imprimé, à faire en ASA-CF sans support. Un ventilateur 5 V de 80 mm sous le "
+     "couvercle souffle sur les voies de 8 A, et un radiateur en aluminium, sous la carte, sort par le fond ; un tapis "
+     "thermique isolant le sépare de la carte. Presse-étoupes : quatre M16 x 1,5 pour les moteurs, un M20 x 1,5 pour "
+     "l'alimentation, trois PG7 ou M12 x 1,5 pour la raquette, le GPS et le PC. Quatre pattes pour vis M5, avec des "
+     "pieds de 16 mm qui laissent passer l'air sous les ailettes."),
     ("raquette", "Carte raquette",
      "105 x 150 mm, deux couches. Un Teensy 4.1, l'afficheur LCD 20 x 4 en I2C, cinq boutons et une prise "
      "Grove I2C, avec un adaptateur de niveau qui protège le Teensy du 5 V de l'I2C.",
@@ -708,6 +712,9 @@ def page_materiel(depot, sortie, version):
         fichiers_boitier = "\n".join(filter(None, [
             *(fichier(rep / f"{boitier}_{p}.stl", f"{p.replace('_', ' ').capitalize()} (.stl)") for p in pieces),
             fichier(rep / f"{boitier}.scad", "Source OpenSCAD (.scad)"),
+            fichier(rep / f"{boitier}_P2S.3mf", "Projet Bambu Studio, P2S et ASA-CF (.3mf)"),
+            fichier(rep / f"{boitier}_radiateur_alu.step", "Radiateur en aluminium à usiner (.step)"),
+            fichier(pcb / "usinage" / f"{boitier}_radiateur_alu_taraudages.pdf", "Plan du radiateur : trous à tarauder (.pdf)"),
             fichier(rep / f"{boitier}_assemblage.FCStd", "Assemblage FreeCAD : carte dans son boîtier (.FCStd)"),
             fichier(rep / f"boutons_{carte}.py", "Source FreeCAD des boutons (.py)")]))
         partie_boitier = f"""<h3>Boîtier à imprimer</h3>
@@ -738,7 +745,7 @@ def page_materiel(depot, sortie, version):
 <h1>Cartes et boîtiers</h1>
 <p>GotoAndrivet a ses propres cartes électroniques : une pour la monture, en trois versions selon les moteurs
 et leurs drivers, une pour la raquette, et une pour la mise en station robotisée. Ce sont des circuits à deux
-couches (quatre pour la carte 8 A), à faire fabriquer. Chacune a son boîtier à imprimer en 3D, sauf la carte 8 A.</p>
+couches (quatre pour la carte 8 A), à faire fabriquer. Chacune a son boîtier à imprimer en 3D.</p>
 <ul>
 <li><strong>Faire fabriquer une carte</strong> : envoyez le fichier « Gerber et perçages » tel quel au
 fabricant (JLCPCB, PCBWay, Aisler...), en épaisseur 1,6 mm.</li>
