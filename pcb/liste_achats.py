@@ -18,6 +18,9 @@ CARTES = (
     ("monture", "Monture : carte StepStick",
      "Drivers au format StepStick sur la carte (TMC5160, TMC2209, A4988, DRV8825). "
      "Boîtier de 202 x 140 x 45 mm."),
+    ("monture_8a", "Monture : carte drivers intégrés 8 A",
+     "Quatre drivers TMC5160A soudés sur la carte : azimut et hauteur jusqu'à 8 A par phase, dérotateur et "
+     "focuseur jusqu'à 3 A. Alimentation de 24 à 48 V. Carte jamais essayée, sans boîtier pour l'instant."),
     ("raquette", "Raquette",
      "Télécommande à écran LCD 20 x 4. Facultative : la monture se pilote aussi depuis le PC. "
      "Boîtier de 113 x 158 x 39 mm."),
@@ -50,6 +53,14 @@ EN_PLUS = {
         ("Presse-étoupe PG7 ou M12 x 1,5 (câble de 3 à 6,5 mm)", 8,
          "4 moteurs, 36 V, raquette, GPS, PC"),
     ] + BOITIER_MONTURE,
+    "monture_8a": [
+        ("Teensy 4.1", 1, "S'enfiche sur J6 et J7 (barrettes femelles soudées par JLCPCB), USB vers le bord droit"),
+        TEENSY[1],
+        ("Alimentation 48 V continu, 10 A (24 V au moins, jamais plus de 52 V)", 1,
+         "Sur le bornier J5 ; remplace l'alimentation 36 V ou 12 V des autres cartes"),
+        ("Ventilateur", 1, "Souffle sur la carte quand les moteurs dépassent environ 4 A"),
+        ("Vis M3 et entretoises M3", 6, "Fixation de la carte"),
+    ],
     "raquette": TEENSY + [
         ("Écran LCD 2004 I2C (20 x 4, adaptateur PCF8574 au dos, 98 ou 99 x 60 mm)", 1,
          "Freenove ou équivalent, trous M3 à 93 x 55 mm, adresse 0x27 ou 0x3F"),
@@ -117,7 +128,7 @@ def composants(carte):
 def ecrire():
     md = ["# Liste d'achat", "",
           "Tout ce qu'il faut acheter pour construire une monture GotoAndrivet : une carte monture (drivers "
-          "externes **ou** StepStick) et, si vous les voulez, la raquette et la carte de mise en station robotisée. Pour chaque carte : les composants "
+          "externes, StepStick **ou** drivers intégrés 8 A) et, si vous les voulez, la raquette et la carte de mise en station robotisée. Pour chaque carte : les composants "
           "à souder dessus, puis les modules, la visserie et les presse-étoupes à prévoir en plus.", "",
           "Les composants soudés sont repris des listes de fabrication (`pcb/fabrication/*_composants.csv`) "
           "par `pcb/liste_achats.py` ; les repères sont ceux de la sérigraphie des cartes.", ""]

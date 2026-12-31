@@ -119,8 +119,8 @@ FONCTIONS = (
     ("☰", "Raquette physique", "Teensy 4.1 et écran 20 × 4 : catalogues, GoTo, parking, suivi, sans ordinateur."),
     ("⚙", "Configurateur", "Rapports d'engrenage, micro-pas, vitesses, type de monture, et flashage des cartes "
      "sans l'IDE Arduino."),
-    ("⌁", "Cartes électroniques", "Deux circuits KiCad : modules StepStick ou drivers externes, TMC5160 en SPI, "
-     "alimentation 36 V."),
+    ("⌁", "Cartes électroniques", "Trois circuits KiCad pour la monture : modules StepStick, drivers externes, ou drivers "
+     "intégrés pour des moteurs jusqu'à 8 A."),
 )
 
 
@@ -580,6 +580,14 @@ MATERIEL = (
      "Pour chaque axe, un trou de 20,5 mm pour un M20 x 1,5 à joint 2 trous : les câbles d'alimentation et de "
      "signaux du driver y passent ensemble. Pour le 36 V, la raquette, le GPS et le PC, un trou de 12,5 mm "
      "(PG7 ou M12 x 1,5)."),
+    ("monture_8a", "Carte monture : drivers intégrés 8 A",
+     "170 x 101 mm, quatre couches (à choisir à la commande). Pour de gros moteurs, jusqu'à des NEMA 42 de 30 N.m "
+     "et 8 A par phase : quatre drivers TMC5160A et leurs transistors sont soudés sur la carte. Azimut et hauteur "
+     "jusqu'à 8 A, dérotateur et focuseur jusqu'à 3 A. Alimentation de 24 à 48 V, jamais plus de 52 V. Même Teensy "
+     "et même firmware que les autres cartes ; pour l'azimut et la hauteur, le vrai courant est trois fois la valeur "
+     "affichée (voir la documentation). Attention : cette carte n'a encore jamais été fabriquée ni essayée, et elle "
+     "n'a pas de boîtier.",
+     (), ""),
     ("raquette", "Carte raquette",
      "105 x 150 mm, deux couches. Un Teensy 4.1, l'afficheur LCD 20 x 4 en I2C, cinq boutons et une prise "
      "Grove I2C, avec un adaptateur de niveau qui protège le Teensy du 5 V de l'I2C.",
@@ -670,8 +678,9 @@ def page_materiel(depot, sortie, version):
     def projet_kicad(carte):
         zip_path = dossier / f"{carte}_kicad.zip"
         with zipfile.ZipFile(zip_path, "w", zipfile.ZIP_DEFLATED) as z:
-            for ext in ("kicad_pcb", "kicad_pro"):
-                z.write(pcb / carte / f"{carte}.{ext}", f"{carte}/{carte}.{ext}")
+            for ext in ("kicad_pcb", "kicad_pro", "kicad_sch"):
+                if (pcb / carte / f"{carte}.{ext}").exists():     # seule la carte 8 A a un schéma
+                    z.write(pcb / carte / f"{carte}.{ext}", f"{carte}/{carte}.{ext}")
         return (f'<li><a href="materiel/{zip_path.name}" download>Projet KiCad 10 (.zip)</a> '
                 f'<span class="petit">({taille(zip_path)})</span></li>')
 
@@ -727,9 +736,9 @@ def page_materiel(depot, sortie, version):
 </section>""")
     contenu = f"""<section class="panneau">
 <h1>Cartes et boîtiers</h1>
-<p>GotoAndrivet a ses propres cartes électroniques : une pour la monture, en deux versions selon les drivers
-des moteurs, une pour la raquette, et une pour la mise en station robotisée. Ce sont des circuits à deux
-couches, à faire fabriquer, et chacune a son boîtier à imprimer en 3D.</p>
+<p>GotoAndrivet a ses propres cartes électroniques : une pour la monture, en trois versions selon les moteurs
+et leurs drivers, une pour la raquette, et une pour la mise en station robotisée. Ce sont des circuits à deux
+couches (quatre pour la carte 8 A), à faire fabriquer. Chacune a son boîtier à imprimer en 3D, sauf la carte 8 A.</p>
 <ul>
 <li><strong>Faire fabriquer une carte</strong> : envoyez le fichier « Gerber et perçages » tel quel au
 fabricant (JLCPCB, PCBWay, Aisler...), en épaisseur 1,6 mm.</li>

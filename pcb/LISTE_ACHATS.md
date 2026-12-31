@@ -1,6 +1,6 @@
 # Liste d'achat
 
-Tout ce qu'il faut acheter pour construire une monture GotoAndrivet : une carte monture (drivers externes **ou** StepStick) et, si vous les voulez, la raquette et la carte de mise en station robotisée. Pour chaque carte : les composants à souder dessus, puis les modules, la visserie et les presse-étoupes à prévoir en plus.
+Tout ce qu'il faut acheter pour construire une monture GotoAndrivet : une carte monture (drivers externes, StepStick **ou** drivers intégrés 8 A) et, si vous les voulez, la raquette et la carte de mise en station robotisée. Pour chaque carte : les composants à souder dessus, puis les modules, la visserie et les presse-étoupes à prévoir en plus.
 
 Les composants soudés sont repris des listes de fabrication (`pcb/fabrication/*_composants.csv`) par `pcb/liste_achats.py` ; les repères sont ceux de la sérigraphie des cartes.
 
@@ -90,6 +90,59 @@ Drivers au format StepStick sur la carte (TMC5160, TMC2209, A4988, DRV8825). Bo�
 | Vis M3 x 10 à tête fraisée | 4 | Fermeture du couvercle |
 
 Boîtier à imprimer en 3D (PETG conseillé dehors) : boitier_monture_base.stl et boitier_monture_couvercle.stl, dans `pcb/monture/`.
+
+## Monture : carte drivers intégrés 8 A
+
+Quatre drivers TMC5160A soudés sur la carte : azimut et hauteur jusqu'à 8 A par phase, dérotateur et focuseur jusqu'à 3 A. Alimentation de 24 à 48 V. Carte jamais essayée, sans boîtier pour l'instant.
+
+### Composants de la carte, soudés par JLCPCB (257 pièces)
+
+| Désignation | Qté | Repères |
+|---|---|---|
+| 220uF 25V | 1 | C512 |
+| 470uF 63V | 7 | C151 C251 C351 C451 C504 C505 C506 |
+| Barrette femelle 1 x 24, pas 2,54 mm (support du Teensy) | 2 | J6 J7 |
+| Barrette mâle 1 x 4, pas 2,54 mm | 3 | J10 J8 J9 |
+| Bornier à vis 4 points, pas 5,08 mm (DB128V) | 5 | J1 J2 J3 J4 J5 |
+| Buzzer passif 12 mm, 5 V, 42 Ohm | 1 | BZ1 |
+| Commande de protection d'inversion LM74700-Q1 (SOT-23-6) | 1 | U5 |
+| Condensateur 100nF 100V, CMS 0603 | 9 | C141 C147 C241 C247 C341 C347 C441 C447 C502 |
+| Condensateur 100nF, CMS 0603 | 11 | C146 C148 C246 C248 C346 C348 C446 C448 C501 C503 C513 |
+| Condensateur 10uF 100V, CMS 1210 | 2 | C510 C511 |
+| Condensateur 1nF 100V, CMS 0603 | 16 | C105 C106 C107 C108 C205 C206 C207 C208 C305 C306 C307 C308 C405 C406 C407 C408 |
+| Condensateur 2.2nF, CMS 0603 | 8 | C131 C132 C231 C232 C331 C332 C431 C432 |
+| Condensateur 2.2uF 100V, CMS 1210 | 32 | C111 C112 C113 C114 C121 C122 C123 C124 C211 C212 C213 C214 C221 C222 C223 C224 C311 C312 C313 C314 C321 C322 C323 C324 C411 C412 C413 C414 C421 C422 C423 C424 |
+| Condensateur 22nF 100V, CMS 0603 | 4 | C149 C249 C349 C449 |
+| Condensateur 4.7uF, CMS 0603 | 12 | C142 C143 C144 C242 C243 C244 C342 C343 C344 C442 C443 C444 |
+| Condensateur 470nF, CMS 0603 | 20 | C101 C102 C103 C104 C145 C201 C202 C203 C204 C245 C301 C302 C303 C304 C345 C401 C402 C403 C404 C445 |
+| Convertisseur LM2596HVS-5.0 (TO-263-5) | 1 | U6 |
+| Diode 1N4148W (CMS SOD-123) | 1 | D3 |
+| Diode Schottky SS510B, 100 V 5 A (CMS SMB) | 1 | D2 |
+| Diode de protection SMCJ48A (CMS SMC) | 1 | D1 |
+| Driver de moteur TMC5160A-TA (TQFP-48) | 4 | U1 U2 U3 U4 |
+| Fusible rapide 10 A, 125 V (CMS 2410) | 1 | F1 |
+| Inductance 33 uH 3,8 A, CMS blindée 12 x 12 mm | 1 | L1 |
+| Résistance 1 kOhm, CMS 0603 | 1 | R503 |
+| Résistance 10 Ohm, CMS 0603 | 32 | R101 R102 R103 R104 R105 R106 R107 R108 R201 R202 R203 R204 R205 R206 R207 R208 R301 R302 R303 R304 R305 R306 R307 R308 R401 R402 R403 R404 R405 R406 R407 R408 |
+| Résistance 10 kOhm, CMS 0603 | 9 | R132 R133 R232 R233 R332 R333 R432 R433 R504 |
+| Résistance 2.2 Ohm, CMS 0603 | 4 | R131 R231 R331 R431 |
+| Résistance 47 Ohm, CMS 0603 | 16 | R121 R122 R123 R124 R221 R222 R223 R224 R321 R322 R323 R324 R421 R422 R423 R424 |
+| Résistance 68 Ohm, CMS 1206 | 1 | R502 |
+| Résistance de mesure 0.05 Ohm, 3 W, 1 %, CMS 2512 | 8 | R111 R112 R113 R114 R211 R212 R213 R214 |
+| Résistance de mesure 0.15 Ohm, 3 W, 1 %, CMS 2512 | 8 | R311 R312 R313 R314 R411 R412 R413 R414 |
+| Transistor MOSFET canal N BSC040N10NS5, 100 V (TDSON-8) | 1 | Q50 |
+| Transistor MOSFET canal N BSC070N10NS5, 100 V (TDSON-8) | 32 | Q11 Q12 Q13 Q14 Q15 Q16 Q17 Q18 Q21 Q22 Q23 Q24 Q25 Q26 Q27 Q28 Q31 Q32 Q33 Q34 Q35 Q36 Q37 Q38 Q41 Q42 Q43 Q44 Q45 Q46 Q47 Q48 |
+| Transistor NPN MMBT2222A (CMS SOT-23) | 1 | Q51 |
+
+### À prévoir en plus
+
+| Désignation | Qté | Pour |
+|---|---|---|
+| Teensy 4.1 | 1 | S'enfiche sur J6 et J7 (barrettes femelles soudées par JLCPCB), USB vers le bord droit |
+| Barrette mâle 1 x 24, pas 2,54 mm | 2 | À souder sous le Teensy, sauf s'il est vendu avec ses broches |
+| Alimentation 48 V continu, 10 A (24 V au moins, jamais plus de 52 V) | 1 | Sur le bornier J5 ; remplace l'alimentation 36 V ou 12 V des autres cartes |
+| Ventilateur | 1 | Souffle sur la carte quand les moteurs dépassent environ 4 A |
+| Vis M3 et entretoises M3 | 6 | Fixation de la carte |
 
 ## Raquette
 

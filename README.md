@@ -228,16 +228,17 @@ Ce projet est sous licence **GNU GPL v3**. Consultez le fichier [LICENSE](LICENS
 
 ## Cartes Monture (PCB 36V / 12V)
 
-Il existe deux cartes monture, au choix selon les drivers utilisés. Elles ont les mêmes dimensions (150 × 110 mm), les mêmes fixations, les mêmes connecteurs d'alimentation, de raquette, de GPS et de PC, et le même câblage du Teensy : le firmware est identique.
+Il existe trois cartes monture, au choix selon les moteurs et les drivers. Le câblage du Teensy est le même sur les trois : le firmware est identique. La troisième, avec les drivers soudés dessus pour de gros moteurs (8 A), est décrite plus bas. Les deux premières ont les mêmes dimensions (150 × 110 mm), les mêmes fixations, les mêmes connecteurs d'alimentation, de raquette, de GPS et de PC.
 
 | Carte | Dossier | Drivers | Boîtier |
 |---|---|---|---|
 | **StepStick** | `pcb/monture/` | 4 modules au format StepStick sur la carte (A4988, DRV8825, TMC2208/2209, TMC5160 en SPI) | `boitier_monture.scad`, 45 mm de haut |
 | **Drivers externes** | `pcb/monture_ext/` | 4 drivers externes (DM542, DM556, TB6600…), signaux 5 V et alimentation par axe | `boitier_monture_ext.scad`, 35 mm de haut |
+| **Drivers intégrés 8 A** | `pcb/monture_8a/` | 4 TMC5160A soudés sur la carte avec leurs transistors : AZ et ALT jusqu'à 8 A par phase, dérotateur et focuseur jusqu'à 3 A | pas encore |
 
 Sans PCB, câblez vous-même le Mega ou le Teensy en suivant le plan de câblage de la section 4. Dans l'outil de configuration, indiquez votre choix sur la ligne **« Câblage monture »** (PCB StepStick, PCB drivers externes ou câblage manuel). Avec un PCB, l'outil impose le Teensy 4.1, et la section TMC5160 n'est active qu'avec la carte StepStick. Le bouton **« Plan de câblage »** affiche les broches de la carte choisie et les connecteurs du PCB.
 
-### Commun aux deux cartes
+### Commun aux cartes StepStick et drivers externes
 - **Alimentation** : un seul bus moteur, alimenté soit par le **bornier 36V**, soit par la **prise jack 12V**. Chaque entrée passe par une des deux diodes Schottky de `D_IN` (MBR20100CT, cathode commune) : des fils inversés ou un jack à centre négatif ne passent pas, et le 36V du bornier ne remonte pas dans le bloc 12V. Vient ensuite le fusible `F_IN` (TR5 temporisé 4 A, soudé), commun aux deux entrées. Toute la carte et tous les drivers reçoivent la tension de l'entrée branchée, moins environ 0,5 V.
   - En 36V, n'utilisez pas d'A4988 (35 V max) ni de TMC2208/TMC2209 (29 V max) : pour ces petits drivers, alimentez la carte uniquement par le jack 12V.
 - Le buck LM2596HV (jusqu'à 60 V en entrée) fabrique le 5V à partir de 12V comme de 36V.
@@ -273,6 +274,28 @@ Sans PCB, câblez vous-même le Mega ou le Teensy en suivant le plan de câblage
 - Réglages : le *Microstepping* de l'outil de configuration doit être égal au nombre de pas par tour réglé sur le driver divisé par 200 (par exemple 128 pour 25 600 pas/tour). Toutes les valeurs sont acceptées, puissances de 2 ou non. AZ et ALT partagent ce réglage : réglez leurs deux drivers pareil.
 - Vitesse de GoTo : le DM542 accepte 200 kHz au plus, avec des impulsions d'au moins 2,5 µs. Restez sous environ 150 kHz, soit une vitesse maximale d'environ 150 000 divisé par le nombre de pas par degré (environ 2,8°/s à 25 600 pas/tour avec une réduction de 750:1).
 - Cette carte n'a pas de bus SPI : dans l'outil de configuration, l'état TMC5160 des axes est « absent », ce qui est normal. On peut décocher « Drivers TMC5160 ».
+
+### Carte drivers intégrés 8 A (`pcb/monture_8a/`)
+> **Cette carte n'a encore jamais été fabriquée ni essayée.** Elle passe les contrôles de KiCad et de JLCPCB, c'est tout. Commencez avec un petit courant (300 mA affichés) et une alimentation de laboratoire limitée en courant.
+
+- 170 × 101 mm, **quatre couches**, 6 trous M3. Schéma : `pcb/monture_8a/monture_8a.kicad_sch`. Les scripts `scripts/generer_schema.py` et `scripts/generer_pcb.py` la redessinent entièrement.
+- Prévue au plus pour des moteurs du genre **NEMA 42, 30 N·m, 8 A** (110 × 110 × 201 mm, 4 fils) en azimut et en hauteur.
+- **Alimentation : 24 à 48 V continu, jamais plus de 52 V**, sur le bornier `J5` (deux bornes +, deux bornes −). Fusible `F1` de 10 A soudé, protection contre l'inversion des fils (`Q50`, `U5`). Il n'y a pas de jack 12 V. En 48 V, un gros moteur garde sa force à une vitesse plus élevée qu'en 24 ou 36 V.
+- **Freinage** : un gros télescope qui freine renvoie du courant dans la carte et fait monter la tension. `D1` en absorbe un peu, mais pas un freinage brutal : gardez des accélérations douces.
+- **Courant** : le firmware compte avec une résistance de mesure de 0,075 Ω. AZ et ALT ont ici 0,025 Ω : **le vrai courant est trois fois la valeur affichée**. Le dérotateur et le focuseur ont 0,075 Ω : la valeur affichée est la bonne.
+
+  | Moteur AZ ou ALT | Valeur à régler |
+  |---|---|
+  | 8 A de crête (5,7 A efficaces) | **1890 mA** |
+  | 4 A de crête (2,8 A efficaces) | 940 mA |
+  | 8 A efficaces, le maximum de la carte | 2660 mA |
+
+  Ne dépassez jamais 2660 pour AZ et ALT. Si la fiche du moteur ne dit pas « efficace » (RMS), prenez la ligne « de crête ».
+- **Chaleur** : à 8 A, prévoyez un ventilateur sur la carte.
+- **Ne branchez et ne débranchez jamais un moteur sous tension** : le driver est soudé, il ne se remplace pas comme un module.
+- Borniers `J1` à `J4` (AZ, ALT, dérotateur, focuseur) : 1B/1A pour une bobine, 2A/2B pour l'autre. Raquette `J8`, GPS `J9`, PC `J10` : mêmes brochages que les autres cartes.
+- Dans l'outil de configuration, choisissez « PCB StepStick » : les TMC5160 s'y règlent de la même façon.
+- **Montage par JLCPCB** : tout est soudé à l'usine, sauf le Teensy, qui s'enfiche sur `J6` et `J7`, prise USB vers le bord droit. À la commande, choisissez **4 couches**.
 
 ## Mise en station robotisée (`pcb/mise_en_station/`, `mise_en_station/`)
 

@@ -1,0 +1,47 @@
+(version 1)
+# Limites JLCPCB, circuit rigide FR4 4 à 6 couches, cuivre 1 oz.
+# Source : https://jlcpcb.com/capabilities/pcb-capabilities (relevé le 2026-12-10). À revérifier avant une commande.
+# Copier ce fichier à côté de la carte sous le nom <projet>.kicad_dru, puis : kicad-cli pcb drc <carte>.kicad_pcb
+
+(rule "JLC piste mini 0,09 (multicouche 1 oz)"
+  (constraint track_width (min 0.09mm)))
+
+(rule "JLC écart cuivre mini 0,09"
+  (constraint clearance (min 0.09mm)))
+
+(rule "JLC via : trou mini 0,15, diamètre mini 0,25"
+  (condition "A.Type == 'Via'")
+  (constraint hole_size (min 0.15mm))
+  (constraint via_diameter (min 0.25mm)))
+
+(rule "JLC trou métallisé 0,15 à 6,3"
+  (condition "A.Type == 'Pad' && A.isPlated()")
+  (constraint hole_size (min 0.15mm) (max 6.3mm)))
+
+(rule "JLC couronne de pastille traversante mini 0,15 (conseillé 0,20)"
+  (condition "A.Type == 'Pad' && A.isPlated()")
+  (constraint annular_width (min 0.15mm)))
+
+(rule "JLC trou non métallisé mini 0,50"
+  (condition "A.Type == 'Pad' && !A.isPlated()")
+  (constraint hole_size (min 0.50mm)))
+
+(rule "JLC trou à trou de pastilles mini 0,45"
+  (condition "A.Type == 'Pad' && B.Type == 'Pad'")
+  (constraint hole_to_hole (min 0.45mm)))
+
+(rule "JLC trou à trou de vias mini 0,20"
+  (constraint hole_to_hole (min 0.20mm)))
+
+(rule "JLC cuivre au bord fraisé mini 0,20 (0,40 en V-cut)"
+  (constraint edge_clearance (min 0.20mm)))
+
+(rule "JLC sérigraphie : trait mini 0,15, texte mini 1,0"
+  (layer "?.Silkscreen")
+  (constraint text_thickness (min 0.15mm))
+  (constraint text_height (min 1.0mm)))
+
+(rule "JLC sérigraphie à 0,15 des pastilles"
+  (layer "?.Silkscreen")
+  (condition "B.Type == 'Pad'")
+  (constraint silk_clearance (min 0.15mm)))

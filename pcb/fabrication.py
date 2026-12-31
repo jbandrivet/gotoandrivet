@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """
-Fichiers de fabrication des trois cartes, à relancer après chaque modification d'un PCB routé.
+Fichiers de fabrication des cartes, à relancer après chaque modification d'un PCB routé.
 
-Pour chaque carte (monture, monture_ext, raquette, mise_en_station), écrit dans pcb/fabrication/ :
+Pour chaque carte (monture, monture_ext, monture_8a, raquette, mise_en_station), écrit dans pcb/fabrication/ :
 - <carte>_gerber.zip      : Gerber et perçages, à envoyer tel quel au fabricant (JLCPCB, PCBWay...)
 - <carte>_composants.csv  : liste des composants, regroupés par valeur et empreinte
 - <carte>_jlc_bom.csv et <carte>_jlc_cpl.csv : nomenclature et positions pour le montage par JLCPCB
@@ -27,8 +27,9 @@ import pcbnew
 
 ICI = Path(__file__).resolve().parent
 SORTIE = ICI / "fabrication"
-CARTES = ("monture", "monture_ext", "raquette", "mise_en_station")
+CARTES = ("monture", "monture_ext", "monture_8a", "raquette", "mise_en_station")
 COUCHES = "F.Cu,B.Cu,F.Mask,B.Mask,F.Silkscreen,B.Silkscreen,Edge.Cuts"
+COUCHES_PAR_CARTE = {"monture_8a": COUCHES.replace("F.Cu,", "F.Cu,In1.Cu,In2.Cu,")}     # 4 couches
 DATE_ZIP = (2026, 1, 1, 0, 0, 0)     # date fixe : le zip ne change que si les Gerber changent
 
 # Pièces mécaniques : leur valeur dans le PCB dit à quoi elles servent (« MOTEUR AZ », « HAUT »...),
@@ -66,6 +67,13 @@ DESIGNATIONS = {
     "SOIC-14_3.9x8.7mm_P1.27mm": "74ACT125 (CMS SOIC-14)",
     "SOT-23": "Transistor NPN MMBT2222A (CMS SOT-23)",
     "D_SOD-123": "Diode 1N4148W (CMS SOD-123)",
+    # carte monture 8 A
+    "TQFP-48-1EP_7x7mm_P0.5mm_EP5x5mm": "Driver de moteur TMC5160A-TA (TQFP-48)",
+    "F2410": "Fusible rapide 10 A, 125 V (CMS 2410)",
+    "D_SMC": "Diode de protection SMCJ48A (CMS SMC)",
+    "D_SMB": "Diode Schottky SS510B, 100 V 5 A (CMS SMB)",
+    "TO-263-5_TabPin3": "Convertisseur LM2596HVS-5.0 (TO-263-5)",
+    "SOT-23-6": "Commande de protection d'inversion LM74700-Q1 (SOT-23-6)",
 }
 
 
@@ -83,8 +91,14 @@ def designation_achat(empreinte, valeur):
     if empreinte.startswith(("R_0805", "R_1206")):
         return (f"Résistance {valeur[:-1] + ' kOhm' if valeur.endswith('k') else valeur + ' Ohm'}, "
                 f"CMS {empreinte[2:6]}")
-    if empreinte.startswith("C_0805"):
-        return f"Condensateur {valeur}, CMS 0805"
+    if empreinte == "R_2512_6332Metric":     # « 0.05 3W » : mesure du courant des moteurs
+        return f"Résistance de mesure {valeur.split()[0]} Ohm, 3 W, 1 %, CMS 2512"
+    if empreinte.startswith("R_0603"):
+        return f"Résistance {valeur[:-1] + ' kOhm' if valeur.endswith('k') else valeur + ' Ohm'}, CMS 0603"
+    if empreinte.startswith("TDSON-8"):
+        return f"Transistor MOSFET canal N {valeur}, 100 V (TDSON-8)"
+    if empreinte.startswith(("C_0603", "C_0805", "C_1210")):
+        return f"Condensateur {valeur}, CMS {empreinte[2:6]}"
     if empreinte.startswith("CP_Elec"):
         return f"Condensateur électrolytique {valeur}, CMS"
     return DESIGNATIONS.get(empreinte, valeur)
@@ -96,7 +110,7 @@ def kicad_cli(*args):
 
 def gerbers(pcb, nom):
     with tempfile.TemporaryDirectory() as tmp:
-        kicad_cli("pcb", "export", "gerbers", "--layers", COUCHES, "-o", tmp, str(pcb))
+        kicad_cli("pcb", "export", "gerbers", "--layers", COUCHES_PAR_CARTE.get(nom, COUCHES), "-o", tmp, str(pcb))
         kicad_cli("pcb", "export", "drill", "--format", "excellon", "--excellon-separate-th",
                   "--generate-map", "--map-format", "gerberx2", "-o", tmp + "/", str(pcb))
         with zipfile.ZipFile(SORTIE / f"{nom}_gerber.zip", "w", zipfile.ZIP_DEFLATED) as z:
@@ -161,6 +175,7 @@ JLC_PIECES = {
     "BUZ-TH_BD12.0-P6.50-D0.8": "Passive magnetic buzzer 12 mm, 5 V, 42 ohm",
     "SOT-23": "NPN transistor MMBT2222A, SOT-23",
     "D_SOD-123": "Diode 1N4148W, SOD-123",
+    "F2410": "Fuse 10 A 125 V, 2410",
 }
 JLC_TYPES = (("CP_Radial", "Electrolytic capacitor {v}"), ("C_Disc", "Ceramic capacitor {v} 50 V"),
              ("R_Axial", "Resistor {v} ohm 1/4 W axial"), ("L_Radial", "Radial power inductor {v}"),
@@ -190,6 +205,9 @@ def jlc_piece(empreinte, valeur):
 # Numérotation différente : KiCad met la cathode en 1, ces empreintes JLCPCB en 2.
 JLC_PASTILLES = {"C22452": {"1": "2", "2": "1"},     # diode SS54 (SMA) : barre de cathode côté 2
                  "C2297": {"1": "2", "2": "1"}}      # LED 0805 : chanfrein et triangle côté 2
+# Transistors TDSON-8 : JLCPCB compte 8 ou 9 pastilles, KiCad 5 (drain d'un seul bloc) : calage sur 1 à 4.
+# LM2596 TO-263 : languette plus courte chez JLCPCB, calage sur les pattes (la pièce tombe à 0,2 mm près).
+JLC_COMMUNES = {"C347445": "1245", "C534364": "1234", "C534334": "1234"}
 # mm : au-delà, l'empreinte JLCPCB ne correspond pas à celle de la carte. 0,5 mm pour le 470 uF : ses
 # pastilles sont plus écartées chez JLCPCB (± 4,5 mm) que chez KiCad (± 4 mm), même centre, le
 # condensateur se soude sur les deux.
@@ -207,15 +225,18 @@ def jlc_placement(f, lcsc, dossier):
     if ref is None:
         raise SystemExit(f"{f.GetReference()} : empreinte JLCPCB {lcsc} absente de {dossier}")
     correspondance = JLC_PASTILLES.get(lcsc, {})
-    numeros = [q.GetNumber() for q in f.Pads() if q.GetNumber()]
+    gardees = JLC_COMMUNES.get(lcsc)
+    siennes_toutes = [q for q in ref.Pads() if not gardees or q.GetNumber() in gardees]
+    leurs = [q for q in f.Pads() if q.GetNumber() and (not gardees or q.GetNumber() in gardees)]
+    numeros = [q.GetNumber() for q in leurs]
     par_position = len(set(numeros)) != len(numeros)   # bouton 6 x 6 : pastilles 1, 2, 1, 2
-    cibles = {q.GetNumber(): q.GetPosition() for q in f.Pads() if q.GetNumber()}
-    toutes = [q.GetPosition() for q in f.Pads() if q.GetNumber()]
+    cibles = {q.GetNumber(): q.GetPosition() for q in leurs}
+    toutes = [q.GetPosition() for q in leurs]
     meilleur = None
     for rot in (0, 90, 180, 270):
         ref.SetOrientationDegrees(rot)
         ref.SetPosition(pcbnew.VECTOR2I(0, 0))
-        siennes = {q.GetNumber(): q.GetPosition() for q in ref.Pads()}
+        siennes = {q.GetNumber(): q.GetPosition() for q in siennes_toutes}
         if par_position:
             if len(siennes) != len(toutes):
                 continue
